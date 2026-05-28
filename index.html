@@ -61,14 +61,14 @@
     <button class="hdr-logout" onclick="doLogout()">Salir</button>
   </div>
 
-  <div class="route">
-    <div class="rs"><div class="rd pend" id="rd1"></div><div class="rn">Desengaño</div></div>
+  <div class="route" id="route-bar" style="display:none">
+    <div class="rs"><div class="rd pend" id="rd1"></div><div class="rn" style="color:rgba(255,255,255,0.75);font-size:11px">Desengaño</div></div>
     <div class="rl"></div>
-    <div class="rs"><div class="rd pend" id="rd2"></div><div class="rn">Querobabi</div></div>
+    <div class="rs"><div class="rd pend" id="rd2"></div><div class="rn" style="color:rgba(255,255,255,0.75);font-size:11px">Querobabi</div></div>
     <div class="rl"></div>
-    <div class="rs"><div class="rd pend" id="rd3"></div><div class="rn">Sonoita</div></div>
+    <div class="rs"><div class="rd pend" id="rd3"></div><div class="rn" style="color:rgba(255,255,255,0.75);font-size:11px">Cucapá</div></div>
     <div class="rl"></div>
-    <div class="rs"><div class="rd pend" id="rd4"></div><div class="rn">Centinela</div></div>
+    <div class="rs"><div class="rd pend" id="rd4"></div><div class="rn" style="color:rgba(255,255,255,0.75);font-size:11px">Centinela</div></div>
   </div>
 
   <div class="tabs">
@@ -372,6 +372,10 @@ onAuthStateChanged(auth, async (user) => {
     document.getElementById('punto-badge').textContent = '📍 Tu punto: ' + userPunto.name;
     document.getElementById('rev-punto-name').textContent = userPunto.name;
     document.getElementById('custodio').value = user.email.split('@')[0];
+    // Mostrar barra de ruta solo a supervisor y admin
+    if (userPunto.id === '*') {
+      document.getElementById('route-bar').style.display = 'flex';
+    }
     updateDots();
     document.getElementById('hora-salida').value = new Date().toISOString().slice(0,16);
     loadViajesActivos();
@@ -534,7 +538,9 @@ window.abrirViaje = async function(viajeId) {
 // RENDER CHECKPOINTS
 function renderCPs() {
   let h = '';
-  CPS.forEach(cp => {
+  // Custodio solo ve su punto; supervisor/admin ven todos
+  const cpsToShow = userPunto.id === '*' ? CPS : CPS.filter(cp => cp.id === userPunto.id);
+  cpsToShow.forEach(cp => {
     const done = cpDone[cp.id];
     const sem = semaforos[cp.id];
     const isMyPoint = userPunto.id === '*' || cp.id === userPunto.id;
