@@ -908,7 +908,7 @@ window.liberarYReportar = async function(cpId) {
     // ── FOOTER ────────────────────────────────────────────────
     drawFooter(1);
 
-    const pdfBlob = pdf.output('blob');
+    const pdfBlob = new Blob([pdf.output('arraybuffer')], { type: 'application/pdf' });
     const pdfUrl = URL.createObjectURL(pdfBlob);
     const a = document.createElement('a');
     a.href = pdfUrl;
