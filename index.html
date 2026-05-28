@@ -683,14 +683,8 @@ function buildReporteAcumulativo(cpIdActual) {
   return resumenTexto;
 }
 
-window.liberarYReportar = async function(cpId) {
+window.liberarYReportar = function(cpId) {
   if (!currentViajeId) { showToast('No hay viaje activo'); return; }
-
-  // Actualizar viajeData desde Firestore para tener todos los CPs previos
-  try {
-    const snap = await getDoc(doc(db, 'viajes', currentViajeId));
-    if (snap.exists()) viajeData = snap.data();
-  } catch(e) { /* continuar con datos locales */ }
 
   const texto = buildReporteAcumulativo(cpId);
   const cp = CPS.find(c => c.id === cpId);
@@ -911,15 +905,12 @@ window.liberarYReportar = async function(cpId) {
     const pdfBlob = new Blob([pdf.output('arraybuffer')], { type: 'application/pdf' });
     const pdfUrl = URL.createObjectURL(pdfBlob);
     const pdfFile = new File([pdfBlob], `GSPN_${v.guia||'viaje'}_${cp.name.replace(/\s/g,'_')}.pdf`, { type: 'application/pdf' });
-    try {
-      if (navigator.share && navigator.canShare({ files: [pdfFile] })) {
-        await navigator.share({ title: 'Reporte GSPN Custodia', text: texto, files: [pdfFile] });
-      } else {
-        window.open(pdfUrl, '_blank');
-        setTimeout(() => { window.open('https://wa.me/526221096821?text=' + encodeURIComponent(texto), '_blank'); }, 800);
-      }
-    } catch(e) {
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+      navigator.share({ title: 'Reporte GSPN Custodia', text: texto, files: [pdfFile] })
+        .catch(() => { window.open(pdfUrl, '_blank'); });
+    } else {
       window.open(pdfUrl, '_blank');
+      setTimeout(() => { window.open('https://wa.me/526221096821?text=' + encodeURIComponent(texto), '_blank'); }, 800);
     }
 
     showToast('✅ PDF listo para compartir');
