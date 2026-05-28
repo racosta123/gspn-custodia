@@ -87,7 +87,6 @@ window.clearFirma = function() {
   var canvas = document.getElementById('firma-canvas');
   if (canvas) canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
 };
-
 window.generatePDF = function() {
   if (!window.jspdf) { window.showToast("PDF no disponible — recarga la app"); return; }
   var jsPDF     = window.jspdf.jsPDF;
@@ -97,141 +96,300 @@ window.generatePDF = function() {
   var semaforos = window._semaforos  || {};
   var horasCp   = window._horasCp   || {};
   var obsCp     = window._obsCp     || {};
+  var checks    = window._checkResults || {};
   var vids      = window.videoLists  || {};
 
   var doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-  var W = 210, M = 14, CW = W - M * 2;
-  var navy=[10,22,40],gold=[200,168,75],white=[255,255,255],gray1=[245,245,242],gray2=[100,100,100],green=[59,109,17],greenBg=[234,243,222],red=[163,45,45],redBg=[252,235,235];
+  var W = 210, M = 15, CW = W - M * 2;
 
-  function sc(rgb){ doc.setTextColor.apply(doc,rgb); }
-  function sf(rgb){ doc.setFillColor.apply(doc,rgb); }
-  function sd(rgb){ doc.setDrawColor.apply(doc,rgb); }
+  // ── PALETA ───────────────────────────────────────────────────
+  var navy    = [10, 22, 40];
+  var gold    = [200, 168, 75];
+  var white   = [255, 255, 255];
+  var gray1   = [247, 247, 245];
+  var gray2   = [110, 110, 110];
+  var gray3   = [220, 218, 212];
+  var green   = [46, 125, 50];
+  var greenBg = [232, 245, 233];
+  var red     = [198, 40, 40];
+  var redBg   = [252, 232, 232];
+  var darkGold = [160, 130, 50];
 
-  function sectionTitle(label,yPos){
-    sf(navy); doc.rect(M,yPos-4,CW,8,"F");
-    sc(gold); doc.setFont("helvetica","bold"); doc.setFontSize(8);
-    doc.text(label.toUpperCase(),M+3,yPos+1);
-    return yPos+8;
+  function sc(rgb){ doc.setTextColor.apply(doc, rgb); }
+  function sf(rgb){ doc.setFillColor.apply(doc, rgb); }
+  function sd(rgb){ doc.setDrawColor.apply(doc, rgb); }
+
+  // ── STATUS GENERAL ───────────────────────────────────────────
+  var completados = CPS.filter(function(cp){ return cpDone[cp.id]; }).length;
+  var conRojo     = CPS.some(function(cp){ return cpDone[cp.id] && semaforos[cp.id] === "rojo"; });
+  var badgeColor  = conRojo ? red : (completados === CPS.length ? green : darkGold);
+  var badgeLabel  = conRojo ? "CON INCIDENCIAS" : (completados === CPS.length ? "SIN INCIDENCIAS" : completados + "/" + CPS.length + " COMPLETADOS");
+
+  // ── HELPERS ──────────────────────────────────────────────────
+  function sectionTitle(label, yPos) {
+    sf(navy); doc.rect(M, yPos - 5, CW, 9, "F");
+    sf(gold);  doc.rect(M, yPos - 5, 4, 9, "F");
+    sc(gold); doc.setFont("helvetica", "bold"); doc.setFontSize(8.5);
+    doc.text(label.toUpperCase(), M + 8, yPos + 1);
+    return yPos + 10;
   }
 
-  function drawFooter(pageNum){
-    var fy=289;
-    sf([230,230,228]); doc.rect(0,fy-5,W,10,"F");
-    sf(gold); doc.rect(0,fy-5,3,10,"F");
-    doc.setFont("helvetica","normal"); doc.setFontSize(7); sc(gray2);
-    doc.text("GSPN — Grupo de Seguridad Privada del Noroeste",M,fy);
-    doc.text("Folio: "+(v.guia||"—")+"  |  "+new Date().toLocaleString("es-MX"),W-M,fy,{align:"right"});
-    doc.text("Página "+pageNum,W/2,fy,{align:"center"});
+  function drawFooter(pageNum) {
+    var fy = 289;
+    sf([232, 230, 225]); doc.rect(0, fy - 6, W, 11, "F");
+    sf(gold); doc.rect(0, fy - 6, 3.5, 11, "F");
+    doc.setFont("helvetica", "normal"); doc.setFontSize(7); sc(gray2);
+    doc.text("GSPN — Grupo de Seguridad Privada del Noroeste  |  Sistema de Custodia de Carga", M + 2, fy);
+    doc.text("Folio: " + (v.guia || "—") + "   Emitido: " + new Date().toLocaleString("es-MX"), W - M, fy + 4, { align: "right" });
+    sc(navy); doc.setFont("helvetica", "bold"); doc.setFontSize(7);
+    doc.text("Pág. " + pageNum, W / 2, fy, { align: "center" });
   }
 
-  // HEADER
-  sf(navy); doc.rect(0,0,W,36,"F");
-  sf(gold);  doc.rect(0,0,4,36,"F");
-  doc.addImage(GSPN_PDF_LOGO_B64,"PNG",M,6,28,14);
-  doc.setFont("helvetica","bold"); doc.setFontSize(14); sc(white);
-  doc.text("REPORTE DE CUSTODIA",52,13);
-  doc.setFont("helvetica","normal"); doc.setFontSize(8); sc(gold);
-  doc.text("Ruta: Los Mochis → Tijuana",52,20);
-  sf(gold); doc.rect(M,32,CW,1.2,"F");
-
-  // DATOS DEL VIAJE 2 columnas
-  var y=44;
-  y=sectionTitle("Datos del viaje",y); y+=3;
-  var colW=CW/2-2;
-  var ci=[["No. de Guía",v.guia||"—"],["Cliente",v.cliente||"—"],["Placas",v.placas||"—"],["Hora salida",v.horaSalida||"—"]];
-  var cd=[["Operador",v.operador||"—"],["No. de Sello",v.sello||"—"],["No. de Candado",v.candado||"—"],["Custodio GSPN",v.custodio||v.custodioInicial||"—"]];
-  ci.forEach(function(campo,i){
-    if(i%2===0){sf(gray1);doc.rect(M,y-3,colW,7,"F");doc.rect(M+colW+4,y-3,colW,7,"F");}
-    doc.setFont("helvetica","bold"); doc.setFontSize(7.5); sc(gray2);
-    doc.text(campo[0],M+2,y+1); doc.text(cd[i][0],M+colW+6,y+1);
-    doc.setFont("helvetica","normal"); doc.setFontSize(9); sc(navy);
-    doc.text(String(campo[1]),M+2,y+5.5); doc.text(String(cd[i][1]),M+colW+6,y+5.5);
-    y+=9;
-  });
-
-  // RUTA VISUAL
-  y+=4; y=sectionTitle("Recorrido del servicio",y); y+=6;
-  var dotR=3.5, lineY=y;
-  var pos=[M+10,M+10+CW/3,M+10+CW*2/3,M+10+CW-10];
-  sd([200,200,200]); doc.setLineWidth(1); doc.line(pos[0],lineY,pos[3],lineY);
-  pos.forEach(function(px,i){
-    var cp=CPS[i]; if(!cp)return;
-    var done=cpDone[cp.id], isRojo=semaforos[cp.id]==="rojo";
-    if(done){sf(isRojo?red:green);sd(isRojo?red:green);}else{sf([200,200,200]);sd([200,200,200]);}
-    doc.circle(px,lineY,dotR,"FD");
-    if(done){doc.setFont("helvetica","bold");doc.setFontSize(6);sc(white);doc.text(isRojo?"R":"V",px,lineY+1,{align:"center"});}
-    doc.setFont("helvetica","normal"); doc.setFontSize(7); sc(done?navy:[180,180,180]);
-    var nm=cp.name||""; doc.text(nm.length>10?nm.slice(0,9)+".":nm,px,lineY+7,{align:"center"});
-  });
-  y=lineY+14;
-
-  // CHECKPOINTS
-  y+=2; y=sectionTitle("Detalle de puntos de revisión",y); y+=4;
-  CPS.forEach(function(cp,i){
-    var done=cpDone[cp.id],sem=semaforos[cp.id],isRojo=done&&sem==="rojo";
-    var hora=horasCp[cp.id]||"",obs=obsCp[cp.id]||"";
-    var obsLines=obs?doc.splitTextToSize(obs,CW-20):[];
-    var blockH=10+(hora?5:0)+(obsLines.length*4.5)+4;
-    if(y+blockH>272){drawFooter(doc.internal.getNumberOfPages());doc.addPage();y=14;y=sectionTitle("Detalle de puntos (cont.)",y);y+=4;}
-    sf(done?(isRojo?redBg:greenBg):gray1); doc.rect(M+4,y-2,CW-4,blockH,"F");
-    sf(done?(isRojo?red:green):[180,180,180]); doc.rect(M,y-2,4,blockH,"F");
-    sf(done?(isRojo?red:green):[180,180,180]); doc.circle(M+10,y+3,4,"F");
-    doc.setFont("helvetica","bold"); doc.setFontSize(7); sc(white);
-    doc.text(String(cp.num||i+1),M+10,y+4.5,{align:"center"});
-    doc.setFont("helvetica","bold"); doc.setFontSize(10); sc(navy);
-    doc.text(cp.name,M+18,y+4);
-    var stLabel=done?(isRojo?"ROJO — 2a revisión":"VERDE — Libre"):"PENDIENTE";
-    doc.setFont("helvetica","bold"); doc.setFontSize(8); sc(done?(isRojo?red:green):[150,150,150]);
-    doc.text(stLabel,W-M-2,y+4,{align:"right"});
-    var dy=y+9; doc.setFont("helvetica","normal"); doc.setFontSize(8); sc(gray2);
-    if(hora){doc.text("Hora de llegada: "+hora,M+18,dy);dy+=5;}
-    if(obsLines.length){doc.setFont("helvetica","italic");sc([80,80,80]);doc.text(obsLines,M+18,dy);}
-    y+=blockH+4;
-  });
-
-  // VIDEOS
-  if(y+20>272){drawFooter(doc.internal.getNumberOfPages());doc.addPage();y=14;}
-  y+=2; y=sectionTitle("Videos registrados",y); y+=4;
-  var totalVids=0;
-  CPS.forEach(function(cp){
-    (vids[cp.id]||[]).forEach(function(item){
-      doc.setFont("helvetica","normal"); doc.setFontSize(9); sc([60,60,60]);
-      doc.text("• "+item,M+4,y); y+=5; totalVids++;
-    });
-  });
-  if(!totalVids){doc.setFont("helvetica","italic");doc.setFontSize(9);sc([150,150,150]);doc.text("Sin videos registrados",M+4,y);y+=5;}
-
-  // FIRMA
-  var canvas=document.getElementById("firma-canvas");
-  if(canvas){
-    if(y+32>272){drawFooter(doc.internal.getNumberOfPages());doc.addPage();y=14;}
-    y+=4; y=sectionTitle("Firma del custodio",y); y+=4;
-    doc.addImage(canvas.toDataURL("image/png"),"PNG",M,y,60,20); y+=24;
+  function newPage() {
+    drawFooter(doc.internal.getNumberOfPages());
+    doc.addPage();
+    return 16;
   }
 
-  // LINEAS DE FIRMA
-  if(y+28>272){drawFooter(doc.internal.getNumberOfPages());doc.addPage();y=14;}
-  y+=4; sd([180,180,180]); doc.setLineWidth(0.4);
-  doc.line(M,y+14,M+70,y+14); doc.line(W-M-70,y+14,W-M,y+14);
-  doc.setFont("helvetica","normal"); doc.setFontSize(7); sc(gray2);
-  doc.text("Firma del custodio",M+35,y+18,{align:"center"});
-  doc.text("Firma del supervisor",W-M-35,y+18,{align:"center"});
-  doc.text("Nombre: ________________________________",M,y+25);
-  doc.text("Fecha: ________________",W-M-60,y+25);
+  // ── PÁGINA 1: HEADER ─────────────────────────────────────────
+  // Banda navy completa
+  sf(navy); doc.rect(0, 0, W, 42, "F");
+  // Acento dorado vertical izquierdo
+  sf(gold);  doc.rect(0, 0, 5, 42, "F");
+  // Línea dorada inferior del header
+  sf(gold);  doc.rect(0, 40, W, 1.5, "F");
 
-  // FOOTER
+  // Logo GSPN (caja blanca + imagen)
+  sf(white); doc.rect(M + 2, 7, 30, 16, "F");
+  doc.addImage(GSPN_PDF_LOGO_B64, "PNG", M + 2, 7, 30, 16);
+
+  // Título principal
+  doc.setFont("helvetica", "bold"); doc.setFontSize(18); sc(white);
+  doc.text("REPORTE DE CUSTODIA", M + 37, 17);
+
+  // Subtítulo ruta
+  doc.setFont("helvetica", "normal"); doc.setFontSize(9); sc(gold);
+  doc.text("Ruta: Los Mochis, Sinaloa  →  Tijuana, Baja California", M + 37, 24);
+
+  // Fecha de emisión
+  doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); sc([180, 170, 140]);
+  doc.text("Emitido: " + new Date().toLocaleString("es-MX"), M + 37, 31);
+
+  // Badge de estado (esquina superior derecha)
+  sf(badgeColor);
+  doc.roundedRect(W - M - 38, 10, 36, 12, 3, 3, "F");
+  doc.setFont("helvetica", "bold"); doc.setFontSize(7); sc(white);
+  doc.text(badgeLabel, W - M - 20, 17.5, { align: "center" });
+
+  // ── DATOS DE LA UNIDAD ───────────────────────────────────────
+  var y = 52;
+  y = sectionTitle("Datos de la Unidad", y);
+  y += 3;
+
+  var colW = CW / 2 - 3;
+  var camposL = [["No. de Guía", v.guia || "—"], ["Cliente", v.cliente || "—"], ["Placas", v.placas || "—"], ["Hora de Salida", v.horaSalida || "—"]];
+  var camposR = [["Operador", v.operador || "—"], ["No. de Sello", v.sello || "—"], ["No. de Candado", v.candado || "—"], ["Custodio GSPN", v.custodio || v.custodioInicial || "—"]];
+
+  camposL.forEach(function(c, i) {
+    // Fondo alterno
+    if (i % 2 === 0) { sf(gray1); doc.rect(M, y - 3.5, colW, 8.5, "F"); doc.rect(M + colW + 6, y - 3.5, colW, 8.5, "F"); }
+    // Label
+    doc.setFont("helvetica", "bold"); doc.setFontSize(7); sc(gray2);
+    doc.text(c[0].toUpperCase(), M + 3, y + 0.5);
+    doc.text(camposR[i][0].toUpperCase(), M + colW + 9, y + 0.5);
+    // Valor
+    doc.setFont("helvetica", "normal"); doc.setFontSize(10); sc(navy);
+    doc.text(String(c[1]), M + 3, y + 5);
+    doc.text(String(camposR[i][1]), M + colW + 9, y + 5);
+    y += 10;
+  });
+
+  // ── RUTA VISUAL ──────────────────────────────────────────────
+  y += 5;
+  if (y + 25 > 272) { y = newPage(); }
+  y = sectionTitle("Progreso del Recorrido", y);
+  y += 8;
+
+  var dotR = 4, lineY = y;
+  var pos = [M + 12, M + 12 + CW / 3, M + 12 + CW * 2 / 3, M + CW - 2];
+
+  // Línea base
+  sd(gray3); doc.setLineWidth(1.5); doc.line(pos[0], lineY, pos[3], lineY);
+
+  // Línea de progreso coloreada
+  var lastDone = -1;
+  CPS.forEach(function(cp, i){ if(cpDone[cp.id]) lastDone = i; });
+  if (lastDone >= 0) {
+    sf(green); sd(green); doc.setLineWidth(1.5);
+    doc.line(pos[0], lineY, pos[lastDone], lineY);
+  }
+
+  pos.forEach(function(px, i) {
+    var cp = CPS[i]; if (!cp) return;
+    var done = cpDone[cp.id], isRojo = semaforos[cp.id] === "rojo";
+    var cFill = done ? (isRojo ? red : green) : [200, 200, 195];
+    var cDraw = done ? (isRojo ? red : green) : gray3;
+    sf(cFill); sd(cDraw); doc.setLineWidth(0.5);
+    doc.circle(px, lineY, dotR, "FD");
+    if (done) {
+      doc.setFont("helvetica", "bold"); doc.setFontSize(6.5); sc(white);
+      doc.text(isRojo ? "R" : "V", px, lineY + 1.2, { align: "center" });
+    }
+    doc.setFont("helvetica", done ? "bold" : "normal"); doc.setFontSize(7.5);
+    sc(done ? navy : [170, 170, 165]);
+    var nm = cp.name || "";
+    doc.text(nm.length > 11 ? nm.slice(0, 10) + "." : nm, px, lineY + 9, { align: "center" });
+    if (done) {
+      doc.setFont("helvetica", "normal"); doc.setFontSize(6.5);
+      sc(done ? (isRojo ? red : green) : gray2);
+      doc.text(isRojo ? "ROJO" : "VERDE", px, lineY + 14, { align: "center" });
+    }
+  });
+  y = lineY + 20;
+
+  // ── PUNTOS DE REVISIÓN ───────────────────────────────────────
+  y += 4;
+  if (y + 20 > 272) { y = newPage(); }
+  y = sectionTitle("Puntos de Revisión", y);
+  y += 4;
+
+  CPS.forEach(function(cp, idx) {
+    var done    = cpDone[cp.id];
+    var sem     = semaforos[cp.id];
+    var isRojo  = done && sem === "rojo";
+    var cBorder = done ? (isRojo ? red : green) : [170, 170, 165];
+    var cBg     = done ? (isRojo ? redBg : greenBg) : gray1;
+    var hora    = horasCp[cp.id] || "";
+    var obs     = obsCp[cp.id]   || "";
+    var custCP  = "";
+    var obsLines = obs ? doc.splitTextToSize(obs, CW - 30) : [];
+
+    // Calcular altura del bloque
+    var checksDone = 0, checksFail = 0;
+    var cpChecks = checks[cp.id] || {};
+    Object.values(cpChecks).forEach(function(v){ if(v === "ok") checksDone++; else if(v === "fail") checksFail++; });
+    var blockH = 14 + (hora ? 5 : 0) + (obsLines.length > 0 ? obsLines.length * 4.5 + 2 : 0) + ((checksDone + checksFail > 0) ? 6 : 0) + 4;
+
+    if (y + blockH > 274) { y = newPage(); y = sectionTitle("Puntos de Revisión (cont.)", y); y += 4; }
+
+    // Fondo y borde lateral GRUESO
+    sf(cBg); doc.rect(M + 6, y - 2, CW - 6, blockH, "F");
+    sf(cBorder); doc.rect(M, y - 2, 6, blockH, "F");
+
+    // Círculo con número
+    sf(cBorder); doc.circle(M + 3, y + 4, 3, "F");
+    doc.setFont("helvetica", "bold"); doc.setFontSize(6.5); sc(white);
+    doc.text(String(cp.num || idx + 1), M + 3, y + 5.2, { align: "center" });
+
+    // Nombre del punto
+    doc.setFont("helvetica", "bold"); doc.setFontSize(11); sc(navy);
+    doc.text(cp.name, M + 12, y + 5);
+
+    // Estado badge
+    var stLabel = done ? (isRojo ? "SEMÁFORO ROJO — 2a Revisión" : "SEMÁFORO VERDE — Libre") : "PENDIENTE";
+    doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); sc(done ? cBorder : [170, 170, 165]);
+    doc.text(stLabel, W - M - 2, y + 5, { align: "right" });
+
+    // Localización
+    doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); sc(gray2);
+    doc.text(cp.loc || "", M + 12, y + 10);
+
+    var dy = y + 15;
+
+    // Hora
+    if (hora) {
+      doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); sc([60, 60, 60]);
+      doc.text("⏱  Hora de llegada: " + hora, M + 12, dy); dy += 5.5;
+    }
+
+    // Checks resumen
+    if (checksDone + checksFail > 0) {
+      doc.setFont("helvetica", "normal"); doc.setFontSize(8); sc(gray2);
+      doc.text("Checklist: " + checksDone + " ok  /  " + checksFail + " falla(s)", M + 12, dy); dy += 5;
+    }
+
+    // Observaciones
+    if (obsLines.length > 0) {
+      doc.setFont("helvetica", "italic"); doc.setFontSize(8.5); sc([70, 70, 70]);
+      doc.text("“" + obsLines[0], M + 12, dy);
+      if (obsLines.length > 1) {
+        doc.text(obsLines.slice(1), M + 14, dy + 4.5);
+        dy += obsLines.length * 4.5;
+      }
+      dy += 4;
+    }
+
+    y += blockH + 5;
+  });
+
+  // ── VIDEOS REGISTRADOS ───────────────────────────────────────
+  if (y + 20 > 272) { y = newPage(); }
+  y += 2;
+  y = sectionTitle("Videos Registrados", y);
+  y += 4;
+
+  var totalVids = 0;
+  CPS.forEach(function(cp) {
+    var list = vids[cp.id] || [];
+    if (list.length) {
+      doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); sc(navy);
+      doc.text(cp.name, M + 4, y); y += 4.5;
+      list.forEach(function(item) {
+        sf(gray1); doc.rect(M + 4, y - 2.5, CW - 4, 6, "F");
+        doc.setFont("helvetica", "normal"); doc.setFontSize(8); sc([60, 60, 60]);
+        doc.text("▶  " + item, M + 8, y + 1); y += 7; totalVids++;
+      });
+      y += 2;
+    }
+  });
+  if (!totalVids) {
+    sf(gray1); doc.rect(M, y - 2, CW, 8, "F");
+    doc.setFont("helvetica", "italic"); doc.setFontSize(9); sc([160, 160, 155]);
+    doc.text("Sin videos registrados en este reporte.", M + 4, y + 3); y += 12;
+  }
+
+  // ── FIRMA ────────────────────────────────────────────────────
+  var canvas = document.getElementById("firma-canvas");
+  if (canvas) {
+    if (y + 36 > 272) { y = newPage(); }
+    y += 3;
+    y = sectionTitle("Firma del Custodio", y);
+    y += 4;
+    sf(gray1); doc.rect(M, y - 2, 72, 26, "F");
+    doc.addImage(canvas.toDataURL("image/png"), "PNG", M + 2, y, 68, 22); y += 26;
+  }
+
+  // ── LÍNEAS DE FIRMA ──────────────────────────────────────────
+  if (y + 32 > 272) { y = newPage(); }
+  y += 6;
+  sd(gray3); doc.setLineWidth(0.5);
+  doc.line(M, y + 16, M + 76, y + 16);
+  doc.line(W - M - 76, y + 16, W - M, y + 16);
+  doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); sc(navy);
+  doc.text("CUSTODIO GSPN", M + 38, y + 20, { align: "center" });
+  doc.text("SUPERVISOR GSPN", W - M - 38, y + 20, { align: "center" });
+  doc.setFont("helvetica", "normal"); doc.setFontSize(7); sc(gray2);
+  doc.text("Nombre y firma", M + 38, y + 25, { align: "center" });
+  doc.text("Nombre y firma", W - M - 38, y + 25, { align: "center" });
+  doc.text("Fecha: _________________", M, y + 32);
+  doc.text("Sello: _________________", W - M - 60, y + 32);
+
+  // ── FOOTER TODAS LAS PÁGINAS ─────────────────────────────────
   drawFooter(doc.internal.getNumberOfPages());
 
-  var fname="GSPN_Custodia_"+(v.guia||"reporte").replace(/[^a-zA-Z0-9]/g,"_")+".pdf";
-  var pdfBlob=new Blob([doc.output("arraybuffer")],{type:"application/pdf"});
-  var pdfUrl=URL.createObjectURL(pdfBlob);
-  var pdfFile=new File([pdfBlob],fname,{type:"application/pdf"});
-  if(navigator.share&&navigator.canShare&&navigator.canShare({files:[pdfFile]})){
-    navigator.share({title:"Reporte GSPN Custodia",files:[pdfFile]}).catch(function(){window.open(pdfUrl,"_blank");});
-  }else{
-    window.open(pdfUrl,"_blank");
+  // ── EXPORTAR ─────────────────────────────────────────────────
+  var fname   = "GSPN_Custodia_" + (v.guia || "reporte").replace(/[^a-zA-Z0-9]/g, "_") + ".pdf";
+  var pdfBlob = new Blob([doc.output("arraybuffer")], { type: "application/pdf" });
+  var pdfUrl  = URL.createObjectURL(pdfBlob);
+  var pdfFile = new File([pdfBlob], fname, { type: "application/pdf" });
+
+  if (navigator.share && navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+    navigator.share({ title: "Reporte GSPN Custodia", files: [pdfFile] })
+      .catch(function() { window.open(pdfUrl, "_blank"); });
+  } else {
+    window.open(pdfUrl, "_blank");
   }
-  if(window.showToast)window.showToast("✅ PDF listo para compartir");
+  if (window.showToast) window.showToast("✅ PDF listo para compartir");
 };
 
 window.sendWA = function() {
