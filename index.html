@@ -910,7 +910,7 @@ window.liberarYReportar = async function(cpId) {
     a.click();
 
     // WhatsApp
-    const waNum = '526621234567'; // número supervisor — ajustar
+    const waNum = '526221096821'; // número supervisor — ajustar
     const waMsg = encodeURIComponent(texto + '\n\n(PDF generado y descargado en dispositivo)');
     setTimeout(() => {
       window.open(`https://wa.me/${waNum}?text=${waMsg}`, '_blank');
@@ -919,7 +919,7 @@ window.liberarYReportar = async function(cpId) {
     showToast('✅ PDF descargado — abriendo WhatsApp...');
   } catch(e) {
     // Si falla jsPDF, solo WhatsApp con texto
-    const waNum = '526621234567';
+    const waNum = '526221096821';
     const waMsg = encodeURIComponent(texto);
     window.open(`https://wa.me/${waNum}?text=${waMsg}`, '_blank');
     showToast('Reporte enviado por WhatsApp');
