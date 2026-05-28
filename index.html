@@ -910,19 +910,16 @@ window.liberarYReportar = async function(cpId) {
 
     const pdfBlob = new Blob([pdf.output('arraybuffer')], { type: 'application/pdf' });
     const pdfUrl = URL.createObjectURL(pdfBlob);
-    const a = document.createElement('a');
-    a.href = pdfUrl;
-    a.download = `GSPN_${v.guia||'viaje'}_${cp.name.replace(/\s/g,'_')}.pdf`;
-    a.click();
+    window.open(pdfUrl, '_blank');
 
     // WhatsApp
     const waNum = '526221096821'; // número supervisor — ajustar
-    const waMsg = encodeURIComponent(texto + '\n\n(PDF generado y descargado en dispositivo)');
+    const waMsg = encodeURIComponent(texto + '\n\n(PDF disponible para compartir)');
     setTimeout(() => {
       window.open(`https://wa.me/${waNum}?text=${waMsg}`, '_blank');
     }, 800);
 
-    showToast('✅ PDF descargado — abriendo WhatsApp...');
+    showToast('✅ PDF abierto — abriendo WhatsApp...');
   } catch(e) {
     // Si falla jsPDF, solo WhatsApp con texto
     const waNum = '526221096821';
