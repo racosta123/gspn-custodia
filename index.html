@@ -910,16 +910,19 @@ window.liberarYReportar = async function(cpId) {
 
     const pdfBlob = new Blob([pdf.output('arraybuffer')], { type: 'application/pdf' });
     const pdfUrl = URL.createObjectURL(pdfBlob);
-    window.open(pdfUrl, '_blank');
+    const pdfFile = new File([pdfBlob], `GSPN_${v.guia||'viaje'}_${cp.name.replace(/\s/g,'_')}.pdf`, { type: 'application/pdf' });
+    try {
+      if (navigator.share && navigator.canShare({ files: [pdfFile] })) {
+        await navigator.share({ title: 'Reporte GSPN Custodia', text: texto, files: [pdfFile] });
+      } else {
+        window.open(pdfUrl, '_blank');
+        setTimeout(() => { window.open('https://wa.me/526221096821?text=' + encodeURIComponent(texto), '_blank'); }, 800);
+      }
+    } catch(e) {
+      window.open(pdfUrl, '_blank');
+    }
 
-    // WhatsApp
-    const waNum = '526221096821'; // número supervisor — ajustar
-    const waMsg = encodeURIComponent(texto + '\n\n(PDF disponible para compartir)');
-    setTimeout(() => {
-      window.open(`https://wa.me/${waNum}?text=${waMsg}`, '_blank');
-    }, 800);
-
-    showToast('✅ PDF abierto — abriendo WhatsApp...');
+    showToast('✅ PDF listo para compartir');
   } catch(e) {
     // Si falla jsPDF, solo WhatsApp con texto
     const waNum = '526221096821';
