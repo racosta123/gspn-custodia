@@ -966,6 +966,7 @@ window.showTab = function(t) {
     document.getElementById('pnl-'+id).style.display = id===t ? 'block' : 'none';
     document.getElementById('tab-btn-'+id).classList.toggle('active', id===t);
   });
+  if (t==='revision') renderCPs();
   if (t==='evidencia') renderEv();
   if (t==='reporte') { renderReport(); initFirma(); }
 };
