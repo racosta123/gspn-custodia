@@ -67,8 +67,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 /* BUTTONS */
 .btn-p{width:100%;padding:13px;background:var(--navy);color:var(--gold);border:none;border-radius:var(--radius-sm);font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px}
 .btn-sm{padding:5px 12px;border-radius:6px;font-size:11px;font-weight:500;cursor:pointer;border:1px solid var(--border);background:#f8f8f6;color:var(--txt2);transition:all .15s}
-.btn-sm.ok{background:var(--green-bg);color:var(--green);border-color:var(--green-bd)}
-.btn-sm.fail{background:var(--red-bg);color:var(--red);border-color:var(--red-bd)}
+.btn-sm.ok{background:#2e7d32;color:#fff;border-color:#2e7d32}
+.btn-sm.fail{background:#c62828;color:#fff;border-color:#c62828}
 
 /* CHECKPOINTS */
 .cp{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:10px;overflow:hidden}
