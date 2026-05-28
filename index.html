@@ -403,6 +403,18 @@ window.showTab = function(t) {
   if (t==='reporte') { renderReport(); initFirma(); }
 };
 
+// Limpia todo el estado local de un viaje antes de cargar uno nuevo
+function resetViajeState() {
+  CPS.forEach(cp => {
+    cpDone[cp.id]       = false;
+    semaforos[cp.id]    = null;
+    horasCp[cp.id]      = '';
+    obsCp[cp.id]        = '';
+    checkResults[cp.id] = {};
+    videoLists[cp.id]   = [];
+  });
+}
+
 // CREAR VIAJE
 window.crearViaje = async function() {
   const guia = document.getElementById('guia').value.trim();
@@ -428,6 +440,7 @@ window.crearViaje = async function() {
     currentViajeId = viajeRef.id;
     window._currentViajeId = currentViajeId;
     viajeData = { guia, cliente: client, placas: document.getElementById('placas').value, operador: document.getElementById('operador').value, sello: document.getElementById('sello').value, candado: document.getElementById('candado').value, custodio: document.getElementById('custodio').value, horaSalida: document.getElementById('hora-salida').value };
+    resetViajeState();
     showToast('✅ Viaje creado — ID: ' + viajeRef.id.slice(0,8));
     renderCPs();
     showTab('revision');
@@ -463,6 +476,9 @@ function loadViajesActivos() {
       </div>`;
     });
     cont.innerHTML = h;
+  }, (err) => {
+    const cont = document.getElementById('viajes-activos');
+    if (cont) cont.innerHTML = '<div style="text-align:center;padding:20px;color:var(--red);font-size:13px">Error al cargar viajes: ' + err.message + '</div>';
   });
 }
 
@@ -473,16 +489,17 @@ window.abrirViaje = async function(viajeId) {
   if (!snap.exists()) { showToast('Viaje no encontrado'); return; }
   const v = snap.data();
   viajeData = v;
-  // Restore state
+  // Reset local state before restoring, so stale data from previous trips doesn't bleed in
+  resetViajeState();
   const cps = v.checkpoints || {};
   CPS.forEach(cp => {
     if (cps[cp.id]) {
-      cpDone[cp.id] = cps[cp.id].completado || false;
-      semaforos[cp.id] = cps[cp.id].semaforo || null;
-      horasCp[cp.id] = cps[cp.id].hora || '';
-      obsCp[cp.id] = cps[cp.id].obs || '';
-      checkResults[cp.id] = cps[cp.id].checks || {};
-      videoLists[cp.id] = cps[cp.id].videos || [];
+      cpDone[cp.id]       = cps[cp.id].completado || false;
+      semaforos[cp.id]    = cps[cp.id].semaforo   || null;
+      horasCp[cp.id]      = cps[cp.id].hora       || '';
+      obsCp[cp.id]        = cps[cp.id].obs         || '';
+      checkResults[cp.id] = cps[cp.id].checks      || {};
+      videoLists[cp.id]   = cps[cp.id].videos      || [];
     }
   });
   renderCPs();
