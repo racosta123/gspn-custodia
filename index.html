@@ -267,15 +267,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
-// PUNTOS CONFIG
-const PUNTOS = {
-  'desengano@gspn.mx': { id:'desengano', name:'El Desengaño', loc:'Tramo Los Mochis - Navojoa', num:1 },
-  'querobabi@gspn.mx': { id:'querobabi', name:'Querobabi', loc:'Fed. 15 Hermosillo - Sta. Ana • Km 111', num:2 },
-  'cucapa@gspn.mx':    { id:'cucapa', name:'Cucapá', loc:'Sonoita, Sonora', num:3 },
-  'centinela@gspn.mx': { id:'centinela', name:'El Centinela', loc:'Mexicali - La Rumorosa • Km 40', num:4 },
-  'admin@gspn.mx':     { id:'*', name:'Administrador', loc:'Acceso total', num:0 },
-  'supervisor@gspn.mx':{ id:'*', name:'Supervisor', loc:'Acceso total', num:0 }
-};
+const PUNTO_DEFAULT = { id:'desengano', name:'El Desengaño', loc:'Tramo Los Mochis - Navojoa', num:1 };
 
 const CPS = [
   {id:'desengano', name:'El Desengaño', loc:'Tramo Los Mochis - Navojoa, Sin.', num:1},
@@ -331,16 +323,11 @@ window.videoLists = videoLists; // expose to camera script
 let cpDone = {desengano:false, querobabi:false, cucapa:false, centinela:false};
 let unsubViajes = null;
 
-// EXPOSE GLOBALS
-window._db = db;
-window._currentViajeId = null;
-window._userPunto = null;
-window._CPS          = CPS;
-window._cpDone       = cpDone;
-window._semaforos    = semaforos;
-window._horasCp      = horasCp;
-window._obsCp        = obsCp;
-window._checkResults = checkResults;
+// Estado de sesión accesible para módulos externos (sólo lectura)
+Object.defineProperty(window, 'gspnState', {
+  get: () => ({ CPS, cpDone, semaforos, horasCp, obsCp, checkResults }),
+  enumerable: false, configurable: false
+});
 
 // AUTH STATE
 // Timeout fallback: if Firebase takes too long, show login anyway
@@ -365,14 +352,28 @@ onAuthStateChanged(auth, async (user) => {
   document.getElementById('loading').style.display = 'none';
   if (user) {
     currentUser = user;
-    userPunto = PUNTOS[user.email] || PUNTOS['desengano@gspn.mx'];
-    window._userPunto = userPunto;
+    // Rol desde Firestore /usuarios/{uid}
+    try {
+      const userSnap = await getDoc(doc(db, 'usuarios', user.uid));
+      if (userSnap.exists()) {
+        const rol = userSnap.data().rol || 'desengano';
+        if (rol === '*') {
+          userPunto = { id:'*', name:'Supervisor', loc:'Acceso total', num:0 };
+        } else {
+          const cp = CPS.find(c => c.id === rol);
+          userPunto = cp ? { id:cp.id, name:cp.name, loc:cp.loc, num:cp.num } : PUNTO_DEFAULT;
+        }
+      } else {
+        userPunto = PUNTO_DEFAULT;
+      }
+    } catch(e) {
+      userPunto = PUNTO_DEFAULT;
+    }
     document.getElementById('login-screen').style.display = 'none';
     document.getElementById('app-screen').style.display = 'block';
     document.getElementById('punto-badge').textContent = '📍 Tu punto: ' + userPunto.name;
     document.getElementById('rev-punto-name').textContent = userPunto.name;
     document.getElementById('custodio').value = user.email.split('@')[0];
-    // Mostrar barra de ruta solo a supervisor y admin
     if (userPunto.id === '*') {
       document.getElementById('route-bar').style.display = 'flex';
     }
@@ -466,7 +467,6 @@ window.crearViaje = async function() {
       checkpoints: {}
     });
     currentViajeId = viajeRef.id;
-    window._currentViajeId = currentViajeId;
     viajeData = { guia, cliente: client, placas: document.getElementById('placas').value, operador: document.getElementById('operador').value, sello: document.getElementById('sello').value, candado: document.getElementById('candado').value, custodio: document.getElementById('custodio').value, horaSalida: document.getElementById('hora-salida').value };
     resetViajeState();
     showToast('✅ Viaje creado — ID: ' + viajeRef.id.slice(0,8));
@@ -512,7 +512,6 @@ function loadViajesActivos() {
 
 window.abrirViaje = async function(viajeId) {
   currentViajeId = viajeId;
-  window._currentViajeId = viajeId;
   const snap = await getDoc(doc(db, 'viajes', viajeId));
   if (!snap.exists()) { showToast('Viaje no encontrado'); return; }
   const v = snap.data();

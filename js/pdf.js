@@ -13,11 +13,12 @@ window.renderReport = function() {
   setEl('rep-cu', v.custodio);
   setEl('rep-hs', v.horaSalida);
 
-  var CPS       = window._CPS        || [];
-  var cpDone    = window._cpDone     || {};
-  var semaforos = window._semaforos  || {};
-  var horasCp   = window._horasCp   || {};
-  var obsCp     = window._obsCp     || {};
+  var _s        = window.gspnState || {};
+  var CPS       = _s.CPS        || [];
+  var cpDone    = _s.cpDone     || {};
+  var semaforos = _s.semaforos  || {};
+  var horasCp   = _s.horasCp   || {};
+  var obsCp     = _s.obsCp     || {};
 
   var done = CPS.filter(function(cp) { return cpDone[cp.id]; }).length;
   var prog = document.getElementById('prog');
@@ -91,12 +92,13 @@ window.generatePDF = function() {
   if (!window.jspdf) { window.showToast("PDF no disponible — recarga la app"); return; }
   var jsPDF     = window.jspdf.jsPDF;
   var v         = window.viajeData   || {};
-  var CPS       = window._CPS        || [];
-  var cpDone    = window._cpDone     || {};
-  var semaforos = window._semaforos  || {};
-  var horasCp   = window._horasCp   || {};
-  var obsCp     = window._obsCp     || {};
-  var checks    = window._checkResults || {};
+  var _s       = window.gspnState || {};
+  var CPS       = _s.CPS        || [];
+  var cpDone    = _s.cpDone     || {};
+  var semaforos = _s.semaforos  || {};
+  var horasCp   = _s.horasCp   || {};
+  var obsCp     = _s.obsCp     || {};
+  var checks    = _s.checkResults || {};
   var vids      = window.videoLists  || {};
 
   var doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -394,9 +396,10 @@ window.generatePDF = function() {
 
 window.sendWA = function() {
   window.generatePDF();
-  var v      = window.viajeData  || {};
-  var CPS    = window._CPS       || [];
-  var cpDone = window._cpDone    || {};
+  var v      = window.viajeData || {};
+  var _s     = window.gspnState || {};
+  var CPS    = _s.CPS    || [];
+  var cpDone = _s.cpDone || {};
   var done   = CPS.filter(function(cp) { return cpDone[cp.id]; }).length;
   var msg =
     '🚛 *GSPN — Reporte de Custodia*\n' +
