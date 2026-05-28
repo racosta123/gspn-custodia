@@ -271,7 +271,7 @@ const db = getFirestore(app);
 const PUNTOS = {
   'desengano@gspn.mx': { id:'desengano', name:'El Desengaño', loc:'Tramo Los Mochis - Navojoa', num:1 },
   'querobabi@gspn.mx': { id:'querobabi', name:'Querobabi', loc:'Fed. 15 Hermosillo - Sta. Ana • Km 111', num:2 },
-  'sonoita@gspn.mx':   { id:'sonoita', name:'Cucapá', loc:'Sonoita, Sonora', num:3 },
+  'cucapa@gspn.mx':    { id:'cucapa', name:'Cucapá', loc:'Sonoita, Sonora', num:3 },
   'centinela@gspn.mx': { id:'centinela', name:'El Centinela', loc:'Mexicali - La Rumorosa • Km 40', num:4 },
   'admin@gspn.mx':     { id:'*', name:'Administrador', loc:'Acceso total', num:0 },
   'supervisor@gspn.mx':{ id:'*', name:'Supervisor', loc:'Acceso total', num:0 }
@@ -280,16 +280,40 @@ const PUNTOS = {
 const CPS = [
   {id:'desengano', name:'El Desengaño', loc:'Tramo Los Mochis - Navojoa, Sin.', num:1},
   {id:'querobabi', name:'Querobabi', loc:'Fed. 15 Hermosillo - Sta. Ana • Km 111', num:2},
-  {id:'sonoita', name:'Cucapá', loc:'Sonoita, Sonora', num:3},
+  {id:'cucapa', name:'Cucapá', loc:'Sonoita, Sonora', num:3},
   {id:'centinela', name:'El Centinela', loc:'Mexicali - La Rumorosa • Km 40', num:4}
 ];
 
-const CHECKS = [
-  {t:'Candado intacto', icon:'🔒'},
-  {t:'Sello intacto', icon:'🏷️'},
-  {t:'Documentación en orden', icon:'📋'},
-  {t:'Carga sin alteraciones visibles', icon:'📦'}
-];
+const CHECKS = {
+  desengano: [
+    {t:'Verificar número de guía con documentación', icon:'📋'},
+    {t:'Inspeccionar sellos y candados', icon:'🔒'},
+    {t:'Revisar estado de la lona y puertas', icon:'🚪'},
+    {t:'Confirmar placas del vehículo', icon:'🚛'},
+    {t:'Si semáforo rojo: grabar video completo de la revisión con la Sedena', icon:'🎥'},
+    {t:'Registrar hora de llegada y observaciones', icon:'🕐'},
+  ],
+  querobabi: [
+    {t:'Verificar que los sellos vengan intactos desde El Desengaño', icon:'🏷️'},
+    {t:'Revisar estado general del vehículo', icon:'🚛'},
+    {t:'Confirmar documentación correcta', icon:'📋'},
+    {t:'Si semáforo rojo: grabar video completo de la revisión', icon:'🎥'},
+    {t:'Registrar hora de llegada y observaciones', icon:'🕐'},
+  ],
+  cucapa: [
+    {t:'Verificar integridad de sellos', icon:'🏷️'},
+    {t:'Revisar documentación y carga', icon:'📋'},
+    {t:'Si semáforo rojo: grabar video completo', icon:'🎥'},
+    {t:'Registrar hora de llegada y observaciones', icon:'🕐'},
+  ],
+  centinela: [
+    {t:'Última revisión antes de la entrega en Tijuana', icon:'🏁'},
+    {t:'Confirmar integridad total del cargamento', icon:'📦'},
+    {t:'Si semáforo rojo: grabar video completo', icon:'🎥'},
+    {t:'Generar reporte final completo del viaje', icon:'📄'},
+    {t:'Cerrar servicio y enviar reporte al supervisor', icon:'✅'},
+  ],
+};
 
 // STATE
 let currentUser = null;
@@ -301,10 +325,10 @@ let checkResults = {};
 let semaforos = {};
 let horasCp = {};
 let obsCp = {};
-let videoLists = {desengano:[], querobabi:[], sonoita:[], centinela:[]};
+let videoLists = {desengano:[], querobabi:[], cucapa:[], centinela:[]};
 window.videoLists = videoLists; // expose to camera script
 // Keep window.videoLists in sync
-let cpDone = {desengano:false, querobabi:false, sonoita:false, centinela:false};
+let cpDone = {desengano:false, querobabi:false, cucapa:false, centinela:false};
 let unsubViajes = null;
 
 // EXPOSE GLOBALS
@@ -526,7 +550,8 @@ function renderCPs() {
       if (!currentViajeId) { h += '<p style="font-size:12px;color:var(--txt3);padding:10px 0">Crea o abre un viaje primero.</p>'; }
       else {
         h += '<div class="chk">';
-        CHECKS.forEach((ch, ci) => {
+        const cpChecks = CHECKS[cp.id] || [];
+        cpChecks.forEach((ch, ci) => {
           const cur = (checkResults[cp.id]||{})[ci]||'';
           h += `<div class="ci"><span class="ci-icon">${ch.icon}</span><label>${ch.t}</label><div class="ci-btns">
             <button class="btn-sm${cur==='ok'?' ok':''}" onclick="setCheck('${cp.id}',${ci},'ok',this)">✔ Ok</button>
@@ -553,8 +578,9 @@ function renderCPs() {
           <textarea id="obs-ta-${cp.id}" style="width:100%;padding:9px 44px 9px 11px;border:1px solid var(--border);border-radius:8px;font-size:13px;resize:none;background:#fff" rows="3" placeholder="Escriba o dicte las observaciones del punto..." oninput="obsCp['${cp.id}']=this.value">${obsCp[cp.id]||''}</textarea>
           <div id="obs-loading-${cp.id}" style="display:none;position:absolute;top:10px;right:10px"><div class="mini-spinner"></div></div>
         </div>
-        <button class="btn-p" style="margin-top:10px" onclick="completeCP('${cp.id}')">✔ Marcar completado y guardar</button>`;
-        if (cp.id === CPS[3].id && cpDone['desengano'] && cpDone['querobabi'] && cpDone['sonoita'] && cpDone['centinela']) {
+        <button class="btn-p" style="margin-top:10px" onclick="completeCP('${cp.id}')">✔ Marcar completado y guardar</button>
+        <button class="btn-p" style="margin-top:6px;background:#25D366;display:${cpDone[cp.id]?'block':'none'}" id="btn-liberar-${cp.id}" onclick="liberarYReportar('${cp.id}')">📱 Liberar camión y enviar reporte</button>`;
+        if (cp.id === CPS[3].id && cpDone['desengano'] && cpDone['querobabi'] && cpDone['cucapa'] && cpDone['centinela']) {
           h += `<button class="btn-p" style="margin-top:6px;background:#25D366" onclick="cerrarServicio()">🏁 Cerrar servicio y enviar reporte</button>`;
         }
       }
@@ -612,6 +638,292 @@ window.completeCP = async function(id) {
     showToast('Error al guardar: ' + e.message);
   }
   updateDots();
+  // Mostrar botón liberar
+  const btnLib = document.getElementById('btn-liberar-' + id);
+  if (btnLib) btnLib.style.display = 'block';
+};
+
+// Construye reporte acumulativo de todos los CPs completados hasta el punto actual
+function buildReporteAcumulativo(cpIdActual) {
+  const orden = ['desengano','querobabi','cucapa','centinela'];
+  const idx = orden.indexOf(cpIdActual);
+  const v = viajeData || {};
+  const cpsFirestore = v.checkpoints || {};
+
+  let resumenTexto = `GSPN CUSTODIA — REPORTE PARCIAL\n`;
+  resumenTexto += `Guía: ${v.guia || '—'}\nCliente: ${v.cliente || '—'}\nPlacas: ${v.placas || '—'}\nOperador: ${v.operador || '—'}\nSello: ${v.sello || '—'}\nCandado: ${v.candado || '—'}\n\n`;
+  resumenTexto += `PUNTOS DE REVISIÓN:\n`;
+
+  for (let i = 0; i <= idx; i++) {
+    const cpId = orden[i];
+    const cp = CPS.find(c => c.id === cpId);
+    // Datos del CP: primero Firestore, luego estado local si es el punto actual
+    const cpData = cpsFirestore[cpId] || (cpId === cpIdActual ? {
+      completado: true,
+      semaforo: semaforos[cpId] || 'verde',
+      hora: horasCp[cpId] || '',
+      obs: obsCp[cpId] || '',
+    } : null);
+
+    if (!cpData || !cpData.completado) continue;
+    const sem = cpData.semaforo === 'rojo' ? '🔴 ROJO' : '🟢 VERDE';
+    resumenTexto += `\n${i+1}. ${cp.name}\n`;
+    resumenTexto += `   Semáforo: ${sem}\n`;
+    if (cpData.hora) resumenTexto += `   Hora llegada: ${cpData.hora}\n`;
+    if (cpData.obs) resumenTexto += `   Obs: ${cpData.obs}\n`;
+    if (cpData.custodio) resumenTexto += `   Custodio: ${cpData.custodio}\n`;
+  }
+
+  return resumenTexto;
+}
+
+window.liberarYReportar = async function(cpId) {
+  if (!currentViajeId) { showToast('No hay viaje activo'); return; }
+
+  // Actualizar viajeData desde Firestore para tener todos los CPs previos
+  try {
+    const snap = await getDoc(doc(db, 'viajes', currentViajeId));
+    if (snap.exists()) viajeData = snap.data();
+  } catch(e) { /* continuar con datos locales */ }
+
+  const texto = buildReporteAcumulativo(cpId);
+  const cp = CPS.find(c => c.id === cpId);
+
+  // Generar PDF acumulativo
+  try {
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
+    const orden = ['desengano','querobabi','cucapa','centinela'];
+    const idx = orden.indexOf(cpId);
+    const v = viajeData || {};
+    const cpsFirestore = (v.checkpoints) || {};
+    const W = 210, M = 14, CW = W - M*2; // ancho página, margen, ancho contenido
+
+    // ── HELPERS ────────────────────────────────────────────────
+    const navy  = [10,22,40];
+    const gold  = [200,168,75];
+    const white = [255,255,255];
+    const gray1 = [245,245,242]; // fondo alterno tabla
+    const gray2 = [100,100,100];
+    const green = [59,109,17];
+    const greenBg = [234,243,222];
+    const red   = [163,45,45];
+    const redBg = [252,235,235];
+
+    function setColor(rgb) { pdf.setTextColor(...rgb); }
+    function setFill(rgb)  { pdf.setFillColor(...rgb); }
+    function setDraw(rgb)  { pdf.setDrawColor(...rgb); }
+
+    function sectionTitle(label, yPos) {
+      setFill(navy);
+      pdf.rect(M, yPos-4, CW, 8, 'F');
+      setColor(gold);
+      pdf.setFont('helvetica','bold'); pdf.setFontSize(8);
+      pdf.text(label.toUpperCase(), M+3, yPos+1);
+      return yPos + 8;
+    }
+
+    function drawFooter(pageNum) {
+      const fy = 289;
+      setFill([230,230,228]);
+      pdf.rect(0, fy-5, W, 10, 'F');
+      setFill(gold);
+      pdf.rect(0, fy-5, 3, 10, 'F');
+      pdf.setFont('helvetica','normal'); pdf.setFontSize(7);
+      setColor(gray2);
+      pdf.text('GSPN — Grupo de Seguridad Privada del Noroeste', M, fy);
+      pdf.text('Folio: ' + (v.guia||'—') + '  |  ' + new Date().toLocaleString('es-MX'), W-M, fy, {align:'right'});
+      pdf.text('Página ' + pageNum, W/2, fy, {align:'center'});
+    }
+
+    // ── HEADER ─────────────────────────────────────────────────
+    // Banda superior navy
+    setFill(navy);
+    pdf.rect(0, 0, W, 36, 'F');
+    // Acento dorado lateral izquierdo
+    setFill(gold);
+    pdf.rect(0, 0, 4, 36, 'F');
+    // Rectángulo blanco para el "logo" textual
+    setFill(white);
+    pdf.rect(M, 6, 28, 14, 'F');
+    pdf.setFont('helvetica','bold'); pdf.setFontSize(13);
+    setColor(navy);
+    pdf.text('GSPN', M+14, 14, {align:'center'});
+    pdf.setFont('helvetica','normal'); pdf.setFontSize(5);
+    setColor([80,80,80]);
+    pdf.text('SEG. PRIVADA', M+14, 18, {align:'center'});
+
+    // Título principal
+    pdf.setFont('helvetica','bold'); pdf.setFontSize(14);
+    setColor(white);
+    pdf.text('REPORTE DE CUSTODIA', 52, 13);
+    pdf.setFont('helvetica','normal'); pdf.setFontSize(8);
+    setColor(gold);
+    pdf.text('Liberación en: ' + cp.name + '  •  Ruta: Los Mochis → Tijuana', 52, 20);
+    // Línea dorada separadora
+    setFill(gold);
+    pdf.rect(M, 32, CW, 1.2, 'F');
+    // Estado del punto actual
+    const semActual = semaforos[cpId] || (cpsFirestore[cpId]?.semaforo) || 'verde';
+    const esRojo = semActual === 'rojo';
+    setFill(esRojo ? red : green);
+    pdf.roundedRect(W-M-28, 7, 26, 10, 2, 2, 'F');
+    pdf.setFont('helvetica','bold'); pdf.setFontSize(8);
+    setColor(white);
+    pdf.text(esRojo ? 'SEMAFORO ROJO' : 'SEMAFORO VERDE', W-M-15, 13.5, {align:'center'});
+
+    // ── DATOS DEL VIAJE (tabla 2 columnas) ────────────────────
+    let y = 44;
+    y = sectionTitle('Datos del viaje', y);
+    y += 3;
+
+    const camposIzq = [['No. de Guía', v.guia||'—'], ['Cliente', v.cliente||'—'], ['Placas', v.placas||'—']];
+    const camposDer = [['Operador', v.operador||'—'], ['No. de Sello', v.sello||'—'], ['No. de Candado', v.candado||'—']];
+    const colW = CW/2 - 2;
+
+    camposIzq.forEach(([lbl, val], i) => {
+      // fondo alterno
+      if (i % 2 === 0) { setFill(gray1); pdf.rect(M, y-3, colW, 7, 'F'); pdf.rect(M+colW+4, y-3, colW, 7, 'F'); }
+      pdf.setFont('helvetica','bold'); pdf.setFontSize(7.5); setColor(gray2);
+      pdf.text(lbl, M+2, y+1);
+      pdf.text(camposDer[i][0], M+colW+6, y+1);
+      pdf.setFont('helvetica','normal'); pdf.setFontSize(9); setColor(navy);
+      pdf.text(val, M+2, y+5.5);
+      pdf.text(camposDer[i][1], M+colW+6, y+5.5);
+      y += 9;
+    });
+
+    // ── RUTA VISUAL ───────────────────────────────────────────
+    y += 4;
+    y = sectionTitle('Recorrido del servicio', y);
+    y += 6;
+
+    const dotR = 3.5;
+    const lineY = y;
+    const positions = [M+10, M+10+CW/3, M+10+CW*2/3, M+10+CW-10];
+
+    // Línea de ruta
+    setDraw([200,200,200]);
+    pdf.setLineWidth(1);
+    pdf.line(positions[0], lineY, positions[3], lineY);
+
+    positions.forEach((px, i) => {
+      const cid = orden[i];
+      const cpData = cpsFirestore[cid] || (cid === cpId ? {completado:true, semaforo:semActual} : null);
+      const done = cpData?.completado;
+      const isRojo = cpData?.semaforo === 'rojo';
+      if (done) {
+        setFill(isRojo ? red : green);
+        setDraw(isRojo ? red : green);
+      } else {
+        setFill([200,200,200]); setDraw([200,200,200]);
+      }
+      pdf.circle(px, lineY, dotR, 'FD');
+      if (done) {
+        pdf.setFont('helvetica','bold'); pdf.setFontSize(6); setColor(white);
+        pdf.text(isRojo ? 'R' : 'V', px, lineY+1, {align:'center'});
+      }
+      pdf.setFont('helvetica','normal'); pdf.setFontSize(7);
+      setColor(done ? navy : [180,180,180]);
+      const nm = CPS[i]?.name || '';
+      pdf.text(nm.length > 10 ? nm.slice(0,9)+'.' : nm, px, lineY+7, {align:'center'});
+    });
+    y = lineY + 14;
+
+    // ── CHECKPOINTS ───────────────────────────────────────────
+    y += 2;
+    y = sectionTitle('Detalle de puntos de revisión', y);
+    y += 4;
+
+    for (let i = 0; i <= idx; i++) {
+      const cid = orden[i];
+      const cobj = CPS.find(c => c.id === cid);
+      const cpData = cpsFirestore[cid] || (cid === cpId ? {
+        completado:true, semaforo:semaforos[cid]||'verde',
+        hora:horasCp[cid]||'', obs:obsCp[cid]||'', custodio:currentUser.email,
+        checks: checkResults[cid]||{}
+      } : null);
+      if (!cpData || !cpData.completado) continue;
+
+      const sem = cpData.semaforo === 'rojo';
+      // Calcular altura dinámica del bloque
+      const obsLines = cpData.obs ? pdf.splitTextToSize(cpData.obs, CW-20) : [];
+      const blockH = 10 + (cpData.hora ? 5 : 0) + (obsLines.length * 4.5) + (cpData.custodio ? 5 : 0) + 6;
+
+      if (y + blockH > 272) { drawFooter(pdf.internal.getNumberOfPages()); pdf.addPage(); y = 14; y = sectionTitle('Detalle de puntos (cont.)', y); y += 4; }
+
+      // Borde lateral de color + fondo suave
+      setFill(sem ? redBg : greenBg);
+      pdf.rect(M+4, y-2, CW-4, blockH, 'F');
+      setFill(sem ? red : green);
+      pdf.rect(M, y-2, 4, blockH, 'F');
+      setDraw(sem ? red : green);
+      pdf.setLineWidth(0.3);
+
+      // Número de punto
+      setFill(sem ? red : green);
+      pdf.circle(M+10, y+3, 4, 'F');
+      pdf.setFont('helvetica','bold'); pdf.setFontSize(7); setColor(white);
+      pdf.text(String(i+1), M+10, y+4.5, {align:'center'});
+
+      // Nombre y semáforo
+      pdf.setFont('helvetica','bold'); pdf.setFontSize(10); setColor(navy);
+      pdf.text(cobj.name, M+18, y+4);
+      const semLabel = sem ? 'ROJO — 2a revision' : 'VERDE — Libre';
+      pdf.setFont('helvetica','bold'); pdf.setFontSize(8);
+      setColor(sem ? red : green);
+      pdf.text(semLabel, W-M-2, y+4, {align:'right'});
+
+      let dy = y + 9;
+      pdf.setFont('helvetica','normal'); pdf.setFontSize(8); setColor(gray2);
+      if (cpData.hora) { pdf.text('Hora de llegada: ' + cpData.hora, M+18, dy); dy += 5; }
+      if (cpData.custodio) { pdf.text('Custodio: ' + cpData.custodio.split('@')[0], M+18, dy); dy += 5; }
+      if (obsLines.length) {
+        pdf.setFont('helvetica','italic'); setColor([80,80,80]);
+        pdf.text('"', M+18, dy); 
+        pdf.text(obsLines, M+21, dy);
+        dy += obsLines.length * 4.5;
+      }
+      y += blockH + 4;
+    }
+
+    // ── LÍNEA DE FIRMA ────────────────────────────────────────
+    if (y + 28 > 272) { drawFooter(pdf.internal.getNumbers || 1); pdf.addPage(); y = 14; }
+    y += 4;
+    setDraw([180,180,180]); pdf.setLineWidth(0.4);
+    pdf.line(M, y+14, M+70, y+14);
+    pdf.line(W-M-70, y+14, W-M, y+14);
+    pdf.setFont('helvetica','normal'); pdf.setFontSize(7); setColor(gray2);
+    pdf.text('Firma del custodio', M+35, y+18, {align:'center'});
+    pdf.text('Firma del supervisor', W-M-35, y+18, {align:'center'});
+    pdf.text('Nombre: ________________________________', M, y+25);
+    pdf.text('Fecha: ________________', W-M-60, y+25);
+
+    // ── FOOTER ────────────────────────────────────────────────
+    drawFooter(1);
+
+    const pdfBlob = pdf.output('blob');
+    const pdfUrl = URL.createObjectURL(pdfBlob);
+    const a = document.createElement('a');
+    a.href = pdfUrl;
+    a.download = `GSPN_${v.guia||'viaje'}_${cp.name.replace(/\s/g,'_')}.pdf`;
+    a.click();
+
+    // WhatsApp
+    const waNum = '526621234567'; // número supervisor — ajustar
+    const waMsg = encodeURIComponent(texto + '\n\n(PDF generado y descargado en dispositivo)');
+    setTimeout(() => {
+      window.open(`https://wa.me/${waNum}?text=${waMsg}`, '_blank');
+    }, 800);
+
+    showToast('✅ PDF descargado — abriendo WhatsApp...');
+  } catch(e) {
+    // Si falla jsPDF, solo WhatsApp con texto
+    const waNum = '526621234567';
+    const waMsg = encodeURIComponent(texto);
+    window.open(`https://wa.me/${waNum}?text=${waMsg}`, '_blank');
+    showToast('Reporte enviado por WhatsApp');
+  }
 };
 
 window.cerrarServicio = async function() {
