@@ -4,14 +4,21 @@ const GSPN_PDF_LOGO_B64 = "iVBORw0KGgoAAAANSUhEUgAAAlgAAAEsCAYAAAAfPc2WAAABBmlDQ
 window.renderReport = function() {
   var v = window.viajeData || {};
   function setEl(id, val) { var e = document.getElementById(id); if (e) e.textContent = val || '—'; }
-  setEl('rep-guia-h',  v.guia);
-  setEl('rep-client-h',v.cliente);
-  setEl('rep-op', v.operador);
-  setEl('rep-pl', v.placas);
-  setEl('rep-se', v.sello);
-  setEl('rep-ca', v.candado);
-  setEl('rep-cu', v.custodio);
-  setEl('rep-hs', v.horaSalida);
+  var eGuia = document.getElementById('rep-guia-h');
+  if (eGuia) {
+    eGuia.textContent = v.guia || '—';
+    if (v.extraLista) eGuia.innerHTML = (v.guia || '—') + ' <span style="font-size:10px;background:#2e7d32;color:#fff;padding:1px 6px;border-radius:6px;font-weight:700">EXTRA</span>';
+  }
+  setEl('rep-client-h', v.cliente);
+  setEl('rep-op',   v.operador);
+  setEl('rep-acomp', v.acompanante);
+  setEl('rep-pl',   v.placasTractor || v.placas);
+  setEl('rep-plr',  v.placasRemolque);
+  setEl('rep-se',   [v.sello1,v.sello2,v.sello3,v.sello4].filter(Boolean).join(', ') || v.sello);
+  setEl('rep-ser',  [v.selloR1,v.selloR2,v.selloR3,v.selloR4].filter(Boolean).join(', '));
+  setEl('rep-ca',   v.candado);
+  setEl('rep-cu',   v.custodio);
+  setEl('rep-hs',   v.horaSalida);
 
   var _s        = window.gspnState || {};
   var CPS       = _s.CPS        || [];
@@ -116,6 +123,8 @@ window.generatePDF = function() {
   var red     = [198, 40, 40];
   var redBg   = [252, 232, 232];
   var darkGold = [160, 130, 50];
+  var isExtra = v.extraLista === true;
+  if (isExtra) { navy = [27, 94, 32]; gold = [76, 175, 80]; darkGold = [27, 94, 32]; }
 
   function sc(rgb){ doc.setTextColor.apply(doc, rgb); }
   function sf(rgb){ doc.setFillColor.apply(doc, rgb); }
@@ -182,6 +191,11 @@ window.generatePDF = function() {
   doc.roundedRect(W - M - 38, 10, 36, 12, 3, 3, "F");
   doc.setFont("helvetica", "bold"); doc.setFontSize(7); sc(white);
   doc.text(badgeLabel, W - M - 20, 17.5, { align: "center" });
+  if (isExtra) {
+    sf([76, 175, 80]); doc.roundedRect(W - M - 38, 24, 36, 8, 2, 2, "F");
+    doc.setFontSize(6); sc(white);
+    doc.text("CAMIÓN FUERA DE LISTA", W - M - 20, 29, { align: "center" });
+  }
 
   // ── DATOS DE LA UNIDAD ───────────────────────────────────────
   var y = 52;
@@ -189,8 +203,20 @@ window.generatePDF = function() {
   y += 3;
 
   var colW = CW / 2 - 3;
-  var camposL = [["No. de Guía", v.guia || "—"], ["Cliente", v.cliente || "—"], ["Placas", v.placas || "—"], ["Hora de Salida", v.horaSalida || "—"]];
-  var camposR = [["Operador", v.operador || "—"], ["No. de Sello", v.sello || "—"], ["No. de Candado", v.candado || "—"], ["Custodio GSPN", v.custodio || v.custodioInicial || "—"]];
+  var _sOrig = [v.sello1,v.sello2,v.sello3,v.sello4].filter(Boolean).join(", ") || v.sello || "—";
+  var _sRemp = [v.selloR1,v.selloR2,v.selloR3,v.selloR4].filter(Boolean).join(", ") || "—";
+  var camposL = [
+    ["VRID", v.guia || "—"],
+    ["Cliente", v.cliente || "—"],
+    ["Placas tractor", v.placasTractor || v.placas || "—"],
+    ["Hora de encuentro", v.horaSalida || "—"]
+  ];
+  var camposR = [
+    ["Operador", v.operador || "—"],
+    ["Acompañante", v.acompanante || "—"],
+    ["Sellos orig.", _sOrig],
+    ["Custodio GSPN", v.custodio || v.custodioInicial || "—"]
+  ];
 
   camposL.forEach(function(c, i) {
     // Fondo alterno
@@ -401,13 +427,17 @@ window.sendWA = function() {
   var CPS    = _s.CPS    || [];
   var cpDone = _s.cpDone || {};
   var done   = CPS.filter(function(cp) { return cpDone[cp.id]; }).length;
+  var _waSellos = [v.sello1,v.sello2,v.sello3,v.sello4].filter(Boolean).join(', ') || v.sello || '—';
+  var _waExtra = v.extraLista ? '\n🟢 *CAMIÓN FUERA DE LISTA OFICIAL*' : '';
   var msg =
-    '🚛 *GSPN — Reporte de Custodia*\n' +
-    '📋 Guía: '     + (v.guia     || '—') + '\n' +
-    '🏢 Cliente: '  + (v.cliente  || '—') + '\n' +
-    '👤 Operador: ' + (v.operador || '—') + '\n' +
-    '🚘 Placas: '   + (v.placas   || '—') + '\n' +
-    '🔒 Sello: '    + (v.sello    || '—') + '\n' +
+    '🚛 *GSPN — Reporte de Custodia*' + _waExtra + '\n' +
+    '📋 VRID: '          + (v.guia           || '—') + '\n' +
+    '🏢 Cliente: '       + (v.cliente        || '—') + '\n' +
+    '👤 Operador: '      + (v.operador       || '—') + '\n' +
+    '👥 Acompañante: '   + (v.acompanante    || '—') + '\n' +
+    '🚛 Placas tractor: '+ (v.placasTractor||v.placas||'—') + '\n' +
+    '🚚 Placas remolque: '+ (v.placasRemolque || '—') + '\n' +
+    '🔒 Sellos: '        + _waSellos + '\n' +
     '✅ Puntos completados: ' + done + '/' + CPS.length + '\n' +
     '📎 PDF adjunto en descarga';
   window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');

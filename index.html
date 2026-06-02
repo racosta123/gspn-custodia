@@ -109,15 +109,28 @@
       <p class="sec-title">Datos de la unidad</p>
       <div class="card">
         <div class="fg">
-          <div class="f full"><label>No. de guía</label><input type="text" id="guia" placeholder="Ej. AMZ-00000000"></div>
-          <div class="f"><label>Placas</label><input type="text" id="placas" placeholder="XXX-000-XX"></div>
+          <div class="f full"><label>VRID</label><input type="text" id="guia" placeholder="Ej. AMZ-00000000"></div>
+          <div class="f"><label>Placas tractor</label><input type="text" id="placas-tractor" placeholder="XXX-000-XX"></div>
+          <div class="f"><label>Placas remolque</label><input type="text" id="placas-remolque" placeholder="XXX-000-XX"></div>
           <div class="f"><label>No. de unidad</label><input type="text" id="unidad-num" placeholder="U-0000"></div>
           <div class="f full"><label>Nombre del operador</label><input type="text" id="operador" placeholder="Nombre completo"></div>
-          <div class="f"><label>No. de sello</label><input type="text" id="sello" placeholder="S-0000000"></div>
+          <div class="f full"><label>Nombre del acompañante</label><input type="text" id="acompanante" placeholder="Nombre completo (opcional)"></div>
+          <div class="f"><label>Sello original 1</label><input type="text" id="sello1" placeholder="S-0000000"></div>
+          <div class="f"><label>Sello original 2</label><input type="text" id="sello2" placeholder="S-0000000"></div>
+          <div class="f"><label>Sello original 3</label><input type="text" id="sello3" placeholder="S-0000000"></div>
+          <div class="f"><label>Sello original 4</label><input type="text" id="sello4" placeholder="S-0000000"></div>
+          <div class="f"><label>Sello reemplazo 1</label><input type="text" id="sello-r1" placeholder="S-0000000"></div>
+          <div class="f"><label>Sello reemplazo 2</label><input type="text" id="sello-r2" placeholder="S-0000000"></div>
+          <div class="f"><label>Sello reemplazo 3</label><input type="text" id="sello-r3" placeholder="S-0000000"></div>
+          <div class="f"><label>Sello reemplazo 4</label><input type="text" id="sello-r4" placeholder="S-0000000"></div>
           <div class="f"><label>No. de candado</label><input type="text" id="candado" placeholder="C-0000000"></div>
           <div class="f full"><label>Custodio GSPN</label><input type="text" id="custodio" placeholder="Nombre del agente"></div>
-          <div class="f full"><label>Hora de salida origen</label><input type="datetime-local" id="hora-salida"></div>
+          <div class="f full"><label>Hora de encuentro</label><input type="datetime-local" id="hora-salida"></div>
         </div>
+        <button id="btn-extra-lista" onclick="toggleExtraLista()"
+          style="width:100%;padding:11px;border:2px solid #ccc;border-radius:8px;background:#f5f5f5;color:#555;font-size:14px;font-weight:600;cursor:pointer;transition:all 0.2s;margin-bottom:10px">
+          🚛 Camión fuera de lista
+        </button>
         <button class="btn-p" onclick="crearViaje()">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
           Crear viaje e iniciar revisión
@@ -126,6 +139,13 @@
 
       <!-- VIAJES ACTIVOS EN ESTE PUNTO -->
       <p class="sec-title">Viajes activos en mi punto</p>
+      <div id="sup-filtros" style="display:none;margin-bottom:10px">
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button id="fil-todos" onclick="setFiltroViajes('todos')" style="flex:1;padding:7px 6px;border:none;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;background:#0a1628;color:#c8a84b">Todos los camiones</button>
+          <button id="fil-oficiales" onclick="setFiltroViajes('oficiales')" style="flex:1;padding:7px 6px;border:none;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;background:#f0f0f0;color:#333">Solo lista oficial</button>
+          <button id="fil-extras" onclick="setFiltroViajes('extras')" style="flex:1;padding:7px 6px;border:none;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;background:#f0f0f0;color:#333">Solo extras</button>
+        </div>
+      </div>
       <div id="viajes-activos">
         <div style="text-align:center;padding:20px;color:var(--txt3);font-size:13px">Cargando viajes...</div>
       </div>
@@ -158,11 +178,14 @@
           </div>
         </div>
         <div class="rs-row"><span class="rs-l">Operador</span><span class="rs-v" id="rep-op">—</span></div>
-        <div class="rs-row"><span class="rs-l">Placas</span><span class="rs-v" id="rep-pl">—</span></div>
-        <div class="rs-row"><span class="rs-l">No. sello</span><span class="rs-v" id="rep-se">—</span></div>
+        <div class="rs-row"><span class="rs-l">Acompañante</span><span class="rs-v" id="rep-acomp">—</span></div>
+        <div class="rs-row"><span class="rs-l">Placas tractor</span><span class="rs-v" id="rep-pl">—</span></div>
+        <div class="rs-row"><span class="rs-l">Placas remolque</span><span class="rs-v" id="rep-plr">—</span></div>
+        <div class="rs-row"><span class="rs-l">Sellos originales</span><span class="rs-v" id="rep-se">—</span></div>
+        <div class="rs-row"><span class="rs-l">Sellos reemplazo</span><span class="rs-v" id="rep-ser">—</span></div>
         <div class="rs-row"><span class="rs-l">No. candado</span><span class="rs-v" id="rep-ca">—</span></div>
         <div class="rs-row"><span class="rs-l">Custodio GSPN</span><span class="rs-v" id="rep-cu">—</span></div>
-        <div class="rs-row"><span class="rs-l">Hora salida</span><span class="rs-v" id="rep-hs">—</span></div>
+        <div class="rs-row"><span class="rs-l">Hora de encuentro</span><span class="rs-v" id="rep-hs">—</span></div>
       </div>
       <div class="card">
         <p style="font-size:13px;font-weight:600;color:var(--txt);margin-bottom:8px">Puntos de revisión</p>
@@ -376,6 +399,7 @@ onAuthStateChanged(auth, async (user) => {
     document.getElementById('custodio').value = user.email.split('@')[0];
     if (userPunto.id === '*') {
       document.getElementById('route-bar').style.display = 'flex';
+      document.getElementById('sup-filtros').style.display = 'block';
     }
     updateDots();
     document.getElementById('hora-salida').value = new Date().toISOString().slice(0,16);
@@ -420,6 +444,23 @@ window.updateClientBadge = function() {
   document.getElementById('hdr-client').textContent = name;
 };
 window._selectedClient = '';
+window._extraLista = false;
+window.toggleExtraLista = function() {
+  window._extraLista = !window._extraLista;
+  const btn = document.getElementById('btn-extra-lista');
+  if (!btn) return;
+  if (window._extraLista) {
+    btn.style.background = '#2e7d32';
+    btn.style.color = '#fff';
+    btn.style.borderColor = '#2e7d32';
+    btn.textContent = '✅ Camión fuera de lista — ACTIVO';
+  } else {
+    btn.style.background = '#f5f5f5';
+    btn.style.color = '#555';
+    btn.style.borderColor = '#ccc';
+    btn.textContent = '🚛 Camión fuera de lista';
+  }
+};
 
 // TABS
 window.showTab = function(t) {
@@ -448,18 +489,35 @@ function resetViajeState() {
 window.crearViaje = async function() {
   const guia = document.getElementById('guia').value.trim();
   const client = window._selectedClient==='otro' ? (document.getElementById('custom-client').value||'Otro') : window._selectedClient;
-  if (!guia) { showToast('Ingresa el número de guía'); return; }
+  if (!guia) { showToast('Ingresa el VRID'); return; }
   if (!client) { showToast('Selecciona un cliente'); return; }
+  const placasTractor  = document.getElementById('placas-tractor').value;
+  const placasRemolque = document.getElementById('placas-remolque').value;
+  const acompanante    = document.getElementById('acompanante').value;
+  const sello1  = document.getElementById('sello1').value;
+  const sello2  = document.getElementById('sello2').value;
+  const sello3  = document.getElementById('sello3').value;
+  const sello4  = document.getElementById('sello4').value;
+  const selloR1 = document.getElementById('sello-r1').value;
+  const selloR2 = document.getElementById('sello-r2').value;
+  const selloR3 = document.getElementById('sello-r3').value;
+  const selloR4 = document.getElementById('sello-r4').value;
+  const extraLista = window._extraLista === true;
   try {
     const viajeRef = await addDoc(collection(db, 'viajes'), {
       guia, cliente: client,
-      placas: document.getElementById('placas').value,
+      placas: placasTractor,
+      placasTractor, placasRemolque,
       unidad: document.getElementById('unidad-num').value,
       operador: document.getElementById('operador').value,
-      sello: document.getElementById('sello').value,
+      acompanante,
+      sello: sello1,
+      sello1, sello2, sello3, sello4,
+      selloR1, selloR2, selloR3, selloR4,
       candado: document.getElementById('candado').value,
       custodioInicial: document.getElementById('custodio').value,
       horaSalida: document.getElementById('hora-salida').value,
+      extraLista,
       status: 'activo',
       creadoPor: currentUser.email,
       creadoEn: serverTimestamp(),
@@ -467,7 +525,22 @@ window.crearViaje = async function() {
       checkpoints: {}
     });
     currentViajeId = viajeRef.id;
-    viajeData = { guia, cliente: client, placas: document.getElementById('placas').value, operador: document.getElementById('operador').value, sello: document.getElementById('sello').value, candado: document.getElementById('candado').value, custodio: document.getElementById('custodio').value, horaSalida: document.getElementById('hora-salida').value };
+    viajeData = {
+      guia, cliente: client,
+      placas: placasTractor, placasTractor, placasRemolque,
+      operador: document.getElementById('operador').value,
+      acompanante,
+      sello: sello1, sello1, sello2, sello3, sello4,
+      selloR1, selloR2, selloR3, selloR4,
+      candado: document.getElementById('candado').value,
+      custodio: document.getElementById('custodio').value,
+      horaSalida: document.getElementById('hora-salida').value,
+      extraLista
+    };
+    // reset toggle
+    window._extraLista = false;
+    const btnEx = document.getElementById('btn-extra-lista');
+    if (btnEx) { btnEx.style.background='#f5f5f5'; btnEx.style.color='#555'; btnEx.style.borderColor='#ccc'; btnEx.textContent='🚛 Camión fuera de lista'; }
     resetViajeState();
     showToast('✅ Viaje creado — ID: ' + viajeRef.id.slice(0,8));
     renderCPs();
@@ -478,32 +551,66 @@ window.crearViaje = async function() {
 };
 
 // CARGAR VIAJES ACTIVOS EN ESTE PUNTO
+window._filtroViajes = 'todos';
+let _snapViajes = null;
+
+function renderViajesList() {
+  const cont = document.getElementById('viajes-activos');
+  if (!cont) return;
+  if (!_snapViajes || _snapViajes.empty) {
+    cont.innerHTML = '<div style="text-align:center;padding:20px;color:var(--txt3);font-size:13px">No hay viajes activos.<br>Crea uno arriba cuando llegue el camión.</div>';
+    return;
+  }
+  const filtro = window._filtroViajes || 'todos';
+  let h = '', count = 0;
+  _snapViajes.forEach(d => {
+    const v = d.data();
+    const esExtra = v.extraLista === true;
+    if (filtro === 'oficiales' && esExtra) return;
+    if (filtro === 'extras' && !esExtra) return;
+    count++;
+    const cps = v.checkpoints || {};
+    const done = Object.values(cps).filter(c => c.completado).length;
+    const cardBg = esExtra ? 'background:linear-gradient(135deg,#f1f8e9 0%,#fff 80%);border-left:3px solid #2e7d32;' : '';
+    const badgeCss = esExtra ? 'background:#e8f5e9;color:#2e7d32;' : 'background:#e3f2fd;color:#1565c0;';
+    const barColor = esExtra ? '#2e7d32' : 'var(--gold)';
+    const arrowColor = esExtra ? '#2e7d32' : 'var(--gold)';
+    const extraTag = esExtra ? '<span style="font-size:9px;background:#2e7d32;color:#fff;padding:1px 5px;border-radius:6px;font-weight:700;margin-left:5px">EXTRA</span>' : '';
+    h += `<div class="card" style="cursor:pointer;${cardBg}" onclick="abrirViaje('${d.id}')">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+        <div style="font-size:14px;font-weight:600;color:var(--txt)">${v.guia}${extraTag}</div>
+        <div style="font-size:10px;color:var(--txt2);flex:1">${v.cliente}</div>
+        <span style="font-size:10px;${badgeCss}padding:2px 8px;border-radius:10px;font-weight:600">${done}/4</span>
+      </div>
+      <div style="font-size:11px;color:var(--txt2)">Operador: ${v.operador||'—'} • Placas: ${v.placasTractor||v.placas||'—'}</div>
+      <div style="margin-top:8px;background:#f0f0ee;border-radius:4px;height:4px"><div style="height:4px;border-radius:4px;background:${barColor};width:${done/4*100}%"></div></div>
+      <div style="font-size:10px;color:${arrowColor};margin-top:6px;font-weight:500">Toca para abrir y atender →</div>
+    </div>`;
+  });
+  if (count === 0) {
+    cont.innerHTML = '<div style="text-align:center;padding:20px;color:var(--txt3);font-size:13px">No hay viajes en esta categoría.</div>';
+  } else {
+    cont.innerHTML = h;
+  }
+}
+
+window.setFiltroViajes = function(tipo) {
+  window._filtroViajes = tipo;
+  ['todos','oficiales','extras'].forEach(t => {
+    const btn = document.getElementById('fil-'+t);
+    if (!btn) return;
+    btn.style.background = t === tipo ? '#0a1628' : '#f0f0f0';
+    btn.style.color      = t === tipo ? '#c8a84b' : '#333';
+  });
+  renderViajesList();
+};
+
 function loadViajesActivos() {
   if (unsubViajes) unsubViajes();
   const q = query(collection(db, 'viajes'), where('status','==','activo'));
   unsubViajes = onSnapshot(q, (snap) => {
-    const cont = document.getElementById('viajes-activos');
-    if (snap.empty) {
-      cont.innerHTML = '<div style="text-align:center;padding:20px;color:var(--txt3);font-size:13px">No hay viajes activos.<br>Crea uno arriba cuando llegue el camión.</div>';
-      return;
-    }
-    let h = '';
-    snap.forEach(d => {
-      const v = d.data();
-      const cps = v.checkpoints || {};
-      const done = Object.values(cps).filter(c => c.completado).length;
-      h += `<div class="card" style="cursor:pointer" onclick="abrirViaje('${d.id}')">
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-          <div style="font-size:14px;font-weight:600;color:var(--txt)">${v.guia}</div>
-          <div style="font-size:10px;color:var(--txt2);flex:1">${v.cliente}</div>
-          <span style="font-size:10px;background:#e3f2fd;color:#1565c0;padding:2px 8px;border-radius:10px;font-weight:600">${done}/4</span>
-        </div>
-        <div style="font-size:11px;color:var(--txt2)">Operador: ${v.operador||'—'} • Placas: ${v.placas||'—'}</div>
-        <div style="margin-top:8px;background:#f0f0ee;border-radius:4px;height:4px"><div style="height:4px;border-radius:4px;background:var(--gold);width:${done/4*100}%"></div></div>
-        <div style="font-size:10px;color:var(--gold);margin-top:6px;font-weight:500">Toca para abrir y atender →</div>
-      </div>`;
-    });
-    cont.innerHTML = h;
+    _snapViajes = snap;
+    renderViajesList();
   }, (err) => {
     const cont = document.getElementById('viajes-activos');
     if (cont) cont.innerHTML = '<div style="text-align:center;padding:20px;color:var(--red);font-size:13px">Error al cargar viajes: ' + err.message + '</div>';
@@ -656,7 +763,9 @@ function buildReporteAcumulativo(cpIdActual) {
   const cpsFirestore = v.checkpoints || {};
 
   let resumenTexto = `GSPN CUSTODIA — REPORTE PARCIAL\n`;
-  resumenTexto += `Guía: ${v.guia || '—'}\nCliente: ${v.cliente || '—'}\nPlacas: ${v.placas || '—'}\nOperador: ${v.operador || '—'}\nSello: ${v.sello || '—'}\nCandado: ${v.candado || '—'}\n\n`;
+  const _sellosOrig = [v.sello1,v.sello2,v.sello3,v.sello4].filter(Boolean).join(', ') || v.sello || '—';
+  const _sellosRemp = [v.selloR1,v.selloR2,v.selloR3,v.selloR4].filter(Boolean).join(', ') || '—';
+  resumenTexto += `VRID: ${v.guia || '—'}\nCliente: ${v.cliente || '—'}\nPlacas tractor: ${v.placasTractor||v.placas||'—'}\nPlacas remolque: ${v.placasRemolque||'—'}\nOperador: ${v.operador || '—'}\nAcompañante: ${v.acompanante||'—'}\nSellos orig.: ${_sellosOrig}\nSellos remp.: ${_sellosRemp}\nCandado: ${v.candado || '—'}\n\n`;
   resumenTexto += `PUNTOS DE REVISIÓN:\n`;
 
   for (let i = 0; i <= idx; i++) {
@@ -699,15 +808,16 @@ window.liberarYReportar = function(cpId) {
     const W = 210, M = 14, CW = W - M*2; // ancho página, margen, ancho contenido
 
     // ── HELPERS ────────────────────────────────────────────────
-    const navy  = [10,22,40];
-    const gold  = [200,168,75];
+    let navy  = [10,22,40];
+    let gold  = [200,168,75];
     const white = [255,255,255];
-    const gray1 = [245,245,242]; // fondo alterno tabla
+    const gray1 = [245,245,242];
     const gray2 = [100,100,100];
     const green = [59,109,17];
     const greenBg = [234,243,222];
     const red   = [163,45,45];
     const redBg = [252,235,235];
+    if ((viajeData||{}).extraLista) { navy = [27,94,32]; gold = [76,175,80]; }
 
     function setColor(rgb) { pdf.setTextColor(...rgb); }
     function setFill(rgb)  { pdf.setFillColor(...rgb); }
@@ -776,8 +886,10 @@ window.liberarYReportar = function(cpId) {
     y = sectionTitle('Datos del viaje', y);
     y += 3;
 
-    const camposIzq = [['No. de Guía', v.guia||'—'], ['Cliente', v.cliente||'—'], ['Placas', v.placas||'—']];
-    const camposDer = [['Operador', v.operador||'—'], ['No. de Sello', v.sello||'—'], ['No. de Candado', v.candado||'—']];
+    const _sOrig = [v.sello1,v.sello2,v.sello3,v.sello4].filter(Boolean).join(', ')||v.sello||'—';
+    const _sRemp = [v.selloR1,v.selloR2,v.selloR3,v.selloR4].filter(Boolean).join(', ')||'—';
+    const camposIzq = [['VRID', v.guia||'—'], ['Cliente', v.cliente||'—'], ['Placas tractor', v.placasTractor||v.placas||'—'], ['Placas remolque', v.placasRemolque||'—']];
+    const camposDer = [['Operador', v.operador||'—'], ['Acompañante', v.acompanante||'—'], ['Sellos orig.', _sOrig], ['Sellos remp.', _sRemp]];
     const colW = CW/2 - 2;
 
     camposIzq.forEach(([lbl, val], i) => {
