@@ -11,6 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
 <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
@@ -139,13 +140,34 @@
 
       <!-- VIAJES ACTIVOS EN ESTE PUNTO -->
       <p class="sec-title">Viajes activos en mi punto</p>
+
+      <!-- SUPERVISOR: importar + filtros -->
+      <div id="sup-import-wrap" style="display:none;margin-bottom:8px">
+        <input type="file" id="excel-input" accept=".xlsx,.xls" style="display:none">
+        <button onclick="openExcelImport()" style="width:100%;padding:11px;background:#0a1628;color:#c8a84b;border:2px solid #c8a84b;border-radius:9px;font-size:14px;font-weight:700;cursor:pointer">
+          📂 Importar lista de servicios
+        </button>
+      </div>
+
       <div id="sup-filtros" style="display:none;margin-bottom:10px">
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button id="fil-todos" onclick="setFiltroViajes('todos')" style="flex:1;padding:7px 6px;border:none;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;background:#0a1628;color:#c8a84b">Todos los camiones</button>
-          <button id="fil-oficiales" onclick="setFiltroViajes('oficiales')" style="flex:1;padding:7px 6px;border:none;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;background:#f0f0f0;color:#333">Solo lista oficial</button>
-          <button id="fil-extras" onclick="setFiltroViajes('extras')" style="flex:1;padding:7px 6px;border:none;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;background:#f0f0f0;color:#333">Solo extras</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">
+          <button id="fil-todos" onclick="setFiltroViajes('todos')" style="flex:1;padding:7px 4px;border:none;border-radius:7px;font-size:11px;font-weight:600;cursor:pointer;background:#0a1628;color:#c8a84b">Todos</button>
+          <button id="fil-oficiales" onclick="setFiltroViajes('oficiales')" style="flex:1;padding:7px 4px;border:none;border-radius:7px;font-size:11px;font-weight:600;cursor:pointer;background:#f0f0f0;color:#333">Lista oficial</button>
+          <button id="fil-extras" onclick="setFiltroViajes('extras')" style="flex:1;padding:7px 4px;border:none;border-radius:7px;font-size:11px;font-weight:600;cursor:pointer;background:#f0f0f0;color:#333">Solo extras</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;align-items:center">
+          <span style="font-size:11px;color:var(--txt2);white-space:nowrap">Tipo:</span>
+          <button id="fil-tipo-todos" onclick="setFiltroTipo('todos')" style="flex:1;padding:6px 4px;border:none;border-radius:7px;font-size:11px;font-weight:600;cursor:pointer;background:#0a1628;color:#c8a84b">Todos</button>
+          <button id="fil-tipo-lh" onclick="setFiltroTipo('LH')" style="flex:1;padding:6px 4px;border:none;border-radius:7px;font-size:11px;font-weight:600;cursor:pointer;background:#f0f0f0;color:#333">LH</button>
+          <button id="fil-tipo-wht" onclick="setFiltroTipo('WHT')" style="flex:1;padding:6px 4px;border:none;border-radius:7px;font-size:11px;font-weight:600;cursor:pointer;background:#f0f0f0;color:#333">WHT</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span style="font-size:11px;color:var(--txt2);white-space:nowrap">Fecha:</span>
+          <input type="date" id="fil-fecha" oninput="setFiltroFecha(this.value)" style="flex:1;padding:7px 10px;border:1px solid var(--border);border-radius:7px;font-size:12px;background:#fff">
+          <button onclick="document.getElementById('fil-fecha').value='';setFiltroFecha('')" style="padding:6px 10px;border:none;border-radius:7px;background:#f0f0f0;color:#666;font-size:12px;cursor:pointer">✕</button>
         </div>
       </div>
+
       <div id="viajes-activos">
         <div style="text-align:center;padding:20px;color:var(--txt3);font-size:13px">Cargando viajes...</div>
       </div>
@@ -262,6 +284,42 @@
         🔄
       </button>
 
+    </div>
+  </div>
+</div>
+
+<!-- IMPORT MODAL -->
+<div id="import-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9998;align-items:flex-end;justify-content:center">
+  <div style="background:#fff;width:100%;max-height:85vh;border-radius:16px 16px 0 0;overflow:hidden;display:flex;flex-direction:column">
+    <div style="padding:13px 16px;background:#0a1628;display:flex;justify-content:space-between;align-items:center;flex-shrink:0">
+      <div>
+        <div style="color:#c8a84b;font-weight:700;font-size:14px">📋 Vista previa de importación</div>
+        <div id="import-count" style="color:rgba(255,255,255,.7);font-size:11px">0 registros</div>
+      </div>
+      <button onclick="closeImportModal()" style="background:none;border:none;color:#c8a84b;font-size:22px;cursor:pointer;line-height:1">✕</button>
+    </div>
+    <div style="overflow:auto;flex:1">
+      <table style="width:100%;border-collapse:collapse;font-size:11px;min-width:520px">
+        <thead>
+          <tr style="background:#0a1628;color:#c8a84b;font-size:10px;text-align:left;position:sticky;top:0">
+            <th style="padding:6px 6px">#</th>
+            <th style="padding:6px 6px">Tipo</th>
+            <th style="padding:6px 6px">Operador</th>
+            <th style="padding:6px 6px">Ruta</th>
+            <th style="padding:6px 6px">Destino</th>
+            <th style="padding:6px 6px">Fecha</th>
+            <th style="padding:6px 6px">Hora</th>
+            <th style="padding:6px 6px">VRID</th>
+          </tr>
+        </thead>
+        <tbody id="import-preview-body"></tbody>
+      </table>
+    </div>
+    <div style="padding:12px 16px;border-top:1px solid #eee;flex-shrink:0">
+      <button id="btn-cargar-todos" onclick="cargarTodosViajes()"
+        style="width:100%;padding:13px;background:#2e7d32;color:#fff;border:none;border-radius:9px;font-size:15px;font-weight:700;cursor:pointer">
+        ✅ Cargar todos
+      </button>
     </div>
   </div>
 </div>
@@ -400,6 +458,7 @@ onAuthStateChanged(auth, async (user) => {
     if (userPunto.id === '*') {
       document.getElementById('route-bar').style.display = 'flex';
       document.getElementById('sup-filtros').style.display = 'block';
+      document.getElementById('sup-import-wrap').style.display = 'block';
     }
     updateDots();
     document.getElementById('hora-salida').value = new Date().toISOString().slice(0,16);
@@ -561,14 +620,19 @@ function renderViajesList() {
     cont.innerHTML = '<div style="text-align:center;padding:20px;color:var(--txt3);font-size:13px">No hay viajes activos.<br>Crea uno arriba cuando llegue el camión.</div>';
     return;
   }
-  const filtro = window._filtroViajes || 'todos';
+  const filtro      = window._filtroViajes || 'todos';
+  const filtroTipo  = window._filtroTipo   || 'todos';
+  const filtroFecha = window._filtroFecha  || '';
   let h = '', count = 0;
   _snapViajes.forEach(d => {
     const v = d.data();
     const esExtra = v.extraLista === true;
     if (filtro === 'oficiales' && esExtra) return;
     if (filtro === 'extras' && !esExtra) return;
+    if (filtroTipo !== 'todos' && (v.tipoServicio||'').toUpperCase() !== filtroTipo.toUpperCase()) return;
+    if (filtroFecha && v.fechaEncuentro !== filtroFecha) return;
     count++;
+    const esPendiente = v.estado === 'pendiente';
     const cps = v.checkpoints || {};
     const done = Object.values(cps).filter(c => c.completado).length;
     const cardBg = esExtra ? 'background:linear-gradient(135deg,#f1f8e9 0%,#fff 80%);border-left:3px solid #2e7d32;' : '';
@@ -576,13 +640,18 @@ function renderViajesList() {
     const barColor = esExtra ? '#2e7d32' : 'var(--gold)';
     const arrowColor = esExtra ? '#2e7d32' : 'var(--gold)';
     const extraTag = esExtra ? '<span style="font-size:9px;background:#2e7d32;color:#fff;padding:1px 5px;border-radius:6px;font-weight:700;margin-left:5px">EXTRA</span>' : '';
+    const pendTag = esPendiente ? '<span style="font-size:9px;background:#f57c00;color:#fff;padding:1px 5px;border-radius:6px;font-weight:700;margin-left:5px">PENDIENTE</span>' : '';
+    const tipoTag = v.tipoServicio ? `<span style="font-size:9px;background:#e3f2fd;color:#1565c0;padding:1px 5px;border-radius:5px;font-weight:600;margin-right:4px">${v.tipoServicio}</span>` : '';
+    const infoLine = esPendiente && v.fechaEncuentro
+      ? `${tipoTag}Fecha: ${v.fechaEncuentro}${v.horaEncuentro?' '+v.horaEncuentro:''} • ${v.operador||'—'}`
+      : `${tipoTag}Operador: ${v.operador||'—'} • Placas: ${v.placasTractor||v.placas||'—'}`;
     h += `<div class="card" style="cursor:pointer;${cardBg}" onclick="abrirViaje('${d.id}')">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-        <div style="font-size:14px;font-weight:600;color:var(--txt)">${v.guia}${extraTag}</div>
-        <div style="font-size:10px;color:var(--txt2);flex:1">${v.cliente}</div>
+        <div style="font-size:14px;font-weight:600;color:var(--txt)">${v.guia||'—'}${extraTag}${pendTag}</div>
+        <div style="font-size:10px;color:var(--txt2);flex:1">${v.cliente||v.tipoServicio||''}</div>
         <span style="font-size:10px;${badgeCss}padding:2px 8px;border-radius:10px;font-weight:600">${done}/4</span>
       </div>
-      <div style="font-size:11px;color:var(--txt2)">Operador: ${v.operador||'—'} • Placas: ${v.placasTractor||v.placas||'—'}</div>
+      <div style="font-size:11px;color:var(--txt2)">${infoLine}</div>
       <div style="margin-top:8px;background:#f0f0ee;border-radius:4px;height:4px"><div style="height:4px;border-radius:4px;background:${barColor};width:${done/4*100}%"></div></div>
       <div style="font-size:10px;color:${arrowColor};margin-top:6px;font-weight:500">Toca para abrir y atender →</div>
     </div>`;
@@ -604,6 +673,128 @@ window.setFiltroViajes = function(tipo) {
   });
   renderViajesList();
 };
+
+window._filtroTipo  = 'todos';
+window._filtroFecha = '';
+
+window.setFiltroTipo = function(tipo) {
+  window._filtroTipo = tipo;
+  ['todos','LH','WHT'].forEach(t => {
+    const btn = document.getElementById('fil-tipo-' + t.toLowerCase());
+    if (!btn) return;
+    btn.style.background = t === tipo ? '#0a1628' : '#f0f0f0';
+    btn.style.color      = t === tipo ? '#c8a84b' : '#333';
+  });
+  renderViajesList();
+};
+
+window.setFiltroFecha = function(fecha) {
+  window._filtroFecha = fecha;
+  renderViajesList();
+};
+
+// ── IMPORTACIÓN EXCEL ──────────────────────────────────────────
+window._importPreviewData = [];
+
+window.openExcelImport = function() {
+  const inp = document.getElementById('excel-input');
+  if (inp) inp.click();
+};
+
+window.closeImportModal = function() {
+  document.getElementById('import-modal').style.display = 'none';
+  window._importPreviewData = [];
+};
+
+window.cargarTodosViajes = async function() {
+  const data = window._importPreviewData;
+  if (!data.length) return;
+  const btn = document.getElementById('btn-cargar-todos');
+  btn.disabled = true; btn.textContent = 'Cargando...';
+  let ok = 0, fail = 0;
+  for (const r of data) {
+    try {
+      await addDoc(collection(db, 'viajes'), {
+        guia: r.guia,
+        tipoServicio: r.tipoServicio,
+        operador: r.operador,
+        ruta: r.ruta,
+        destino: r.destino,
+        fechaEncuentro: r.fechaEncuentro,
+        horaEncuentro: r.horaEncuentro,
+        estado: 'pendiente',
+        status: 'activo',
+        extraLista: false,
+        creadoPor: currentUser.email,
+        fechaCreacion: serverTimestamp(),
+        checkpoints: {},
+        placas: '', placasTractor: '', placasRemolque: '',
+        acompanante: '', sello: '',
+        sello1: '', sello2: '', sello3: '', sello4: '',
+        selloR1: '', selloR2: '', selloR3: '', selloR4: '',
+        candado: '', cliente: r.tipoServicio || ''
+      });
+      ok++;
+    } catch(e) { fail++; }
+  }
+  showToast('✅ ' + ok + ' viajes cargados' + (fail ? ' — ' + fail + ' errores' : ''));
+  window.closeImportModal();
+  btn.disabled = false; btn.textContent = '✅ Cargar todos';
+};
+
+// listener en el input de archivo (se registra una vez al cargar el módulo)
+(function() {
+  function onExcelChange(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (typeof XLSX === 'undefined') { showToast('SheetJS no disponible — recarga la app'); return; }
+    const reader = new FileReader();
+    reader.onload = function(ev) {
+      try {
+        const wb   = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+        const ws   = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+        // Detectar si la primera fila es encabezado (contiene texto no-numérico)
+        const start = (rows[0] && isNaN(rows[0][0]) && isNaN(rows[0][6])) ? 1 : 0;
+        window._importPreviewData = rows.slice(start).filter(r => r.some(Boolean)).map(r => ({
+          tipoServicio:   String(r[0]||'').trim(),
+          operador:       String(r[1]||'').trim(),
+          ruta:           String(r[2]||'').trim(),
+          destino:        String(r[3]||'').trim(),
+          fechaEncuentro: String(r[4]||'').trim(),
+          horaEncuentro:  String(r[5]||'').trim(),
+          guia:           String(r[6]||'').trim(),
+        }));
+        if (!window._importPreviewData.length) { showToast('No se encontraron datos en el archivo'); return; }
+        // Render preview
+        let rows_html = window._importPreviewData.map((r, i) =>
+          `<tr style="font-size:11px;border-bottom:1px solid #f0f0f0;${i%2?'background:#fafafa':''}">
+            <td style="padding:5px 6px;color:#888">${i+1}</td>
+            <td style="padding:5px 6px;font-weight:600">${r.tipoServicio}</td>
+            <td style="padding:5px 6px">${r.operador}</td>
+            <td style="padding:5px 6px">${r.ruta}</td>
+            <td style="padding:5px 6px">${r.destino}</td>
+            <td style="padding:5px 6px">${r.fechaEncuentro}</td>
+            <td style="padding:5px 6px">${r.horaEncuentro}</td>
+            <td style="padding:5px 6px;font-weight:600;color:#0a1628">${r.guia}</td>
+          </tr>`
+        ).join('');
+        document.getElementById('import-preview-body').innerHTML = rows_html;
+        document.getElementById('import-count').textContent = window._importPreviewData.length + ' registros detectados';
+        document.getElementById('import-modal').style.display = 'flex';
+      } catch(err) {
+        showToast('Error al leer el archivo: ' + err.message);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+    e.target.value = '';
+  }
+  // Esperar a que el DOM esté listo
+  setTimeout(function() {
+    const inp = document.getElementById('excel-input');
+    if (inp) inp.addEventListener('change', onExcelChange);
+  }, 500);
+})();
 
 function loadViajesActivos() {
   if (unsubViajes) unsubViajes();
