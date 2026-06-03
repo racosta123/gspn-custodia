@@ -438,7 +438,7 @@ onAuthStateChanged(auth, async (user) => {
       const userSnap = await getDoc(doc(db, 'usuarios', user.uid));
       if (userSnap.exists()) {
         const rol = userSnap.data().rol || 'desengano';
-        if (rol === '*') {
+        if (rol === '*' || rol === 'supervisor' || rol === 'admin') {
           userPunto = { id:'*', name:'Supervisor', loc:'Acceso total', num:0 };
         } else {
           const cp = CPS.find(c => c.id === rol);
