@@ -110,7 +110,11 @@
       <p class="sec-title">Datos de la unidad</p>
       <div class="card">
         <div class="fg">
-          <div class="f full"><label>VRID</label><input type="text" id="guia" placeholder="Ej. AMZ-00000000"></div>
+          <div class="f full" style="position:relative">
+            <label>VRID</label>
+            <input type="text" id="guia" placeholder="Ej. AMZ-00000000" oninput="onGuiaInput()" autocomplete="off">
+            <div id="guia-dropdown" style="display:none;position:absolute;top:100%;left:0;right:0;background:#fff;border:1px solid #ddd;border-radius:0 0 8px 8px;z-index:999;box-shadow:0 4px 12px rgba(0,0,0,.15);max-height:220px;overflow-y:auto"></div>
+          </div>
           <div class="f"><label>Placas tractor</label><input type="text" id="placas-tractor" placeholder="XXX-000-XX"></div>
           <div class="f"><label>Placas remolque</label><input type="text" id="placas-remolque" placeholder="XXX-000-XX"></div>
           <div class="f"><label>No. de unidad</label><input type="text" id="unidad-num" placeholder="U-0000"></div>
@@ -544,6 +548,46 @@ function resetViajeState() {
   });
 }
 
+// AUTOCOMPLETADO VRID
+window._completandoViajeId = null;
+
+window.onGuiaInput = function() {
+  window._completandoViajeId = null;
+  const q  = (document.getElementById('guia').value || '').trim().toLowerCase();
+  const dd = document.getElementById('guia-dropdown');
+  if (!dd) return;
+  if (!q || !_snapViajes) { dd.style.display = 'none'; return; }
+  const matches = [];
+  _snapViajes.forEach(d => {
+    const v = d.data();
+    if (v.estado !== 'pendiente' || v.extraLista === true) return;
+    if ((v.guia || '').toLowerCase().startsWith(q)) matches.push({ id: d.id, v });
+  });
+  if (!matches.length) { dd.style.display = 'none'; return; }
+  dd.innerHTML = matches.slice(0, 8).map(({ id, v }) =>
+    `<div onclick="selectViajeDropdown('${id}')"
+      style="padding:9px 12px;cursor:pointer;border-bottom:1px solid #f0f0f0;font-size:13px"
+      onmouseover="this.style.background='#f5f5f5'" onmouseout="this.style.background='#fff'">
+      <span style="font-weight:700;color:#0a1628">${v.guia}</span>
+      <span style="color:#888;font-size:11px;margin-left:8px">${v.tipoServicio||''}</span>
+      <div style="font-size:11px;color:#555;margin-top:2px">${v.operador||''}</div>
+    </div>`
+  ).join('');
+  dd.style.display = 'block';
+};
+
+window.selectViajeDropdown = function(docId) {
+  if (!_snapViajes) return;
+  let found = null;
+  _snapViajes.forEach(d => { if (d.id === docId) found = d; });
+  if (!found) return;
+  const v = found.data();
+  window._completandoViajeId = docId;
+  document.getElementById('guia').value     = v.guia     || '';
+  document.getElementById('operador').value = v.operador || '';
+  document.getElementById('guia-dropdown').style.display = 'none';
+};
+
 // CREAR VIAJE
 window.crearViaje = async function() {
   const guia = document.getElementById('guia').value.trim();
@@ -562,50 +606,67 @@ window.crearViaje = async function() {
   const selloR3 = document.getElementById('sello-r3').value;
   const selloR4 = document.getElementById('sello-r4').value;
   const extraLista = window._extraLista === true;
+  const custodioFields = {
+    cliente: client,
+    placas: placasTractor,
+    placasTractor, placasRemolque,
+    unidad: document.getElementById('unidad-num').value,
+    operador: document.getElementById('operador').value,
+    acompanante,
+    sello: sello1,
+    sello1, sello2, sello3, sello4,
+    selloR1, selloR2, selloR3, selloR4,
+    candado: document.getElementById('candado').value,
+    custodioInicial: document.getElementById('custodio').value,
+    horaSalida: document.getElementById('hora-salida').value,
+    puntoActual: userPunto.id
+  };
   try {
-    const viajeRef = await addDoc(collection(db, 'viajes'), {
-      guia, cliente: client,
-      placas: placasTractor,
-      placasTractor, placasRemolque,
-      unidad: document.getElementById('unidad-num').value,
-      operador: document.getElementById('operador').value,
-      acompanante,
-      sello: sello1,
-      sello1, sello2, sello3, sello4,
-      selloR1, selloR2, selloR3, selloR4,
-      candado: document.getElementById('candado').value,
-      custodioInicial: document.getElementById('custodio').value,
-      horaSalida: document.getElementById('hora-salida').value,
-      extraLista,
-      status: 'activo',
-      creadoPor: currentUser.email,
-      creadoEn: serverTimestamp(),
-      puntoActual: userPunto.id,
-      checkpoints: {}
-    });
-    currentViajeId = viajeRef.id;
-    viajeData = {
-      guia, cliente: client,
-      placas: placasTractor, placasTractor, placasRemolque,
-      operador: document.getElementById('operador').value,
-      acompanante,
-      sello: sello1, sello1, sello2, sello3, sello4,
-      selloR1, selloR2, selloR3, selloR4,
-      candado: document.getElementById('candado').value,
-      custodio: document.getElementById('custodio').value,
-      horaSalida: document.getElementById('hora-salida').value,
-      extraLista
-    };
-    // reset toggle
+    if (window._completandoViajeId) {
+      // ── Completar viaje importado (updateDoc, NO crea nuevo) ──
+      const completandoId = window._completandoViajeId;
+      await updateDoc(doc(db, 'viajes', completandoId), custodioFields);
+      currentViajeId = completandoId;
+      window._completandoViajeId = null;
+      const snap = await getDoc(doc(db, 'viajes', completandoId));
+      viajeData = snap.exists()
+        ? { ...snap.data(), ...custodioFields, custodio: custodioFields.custodioInicial }
+        : { guia, ...custodioFields, custodio: custodioFields.custodioInicial };
+      showToast('✅ Viaje completado — ' + guia);
+    } else {
+      // ── Crear viaje nuevo (comportamiento original sin cambios) ──
+      const viajeRef = await addDoc(collection(db, 'viajes'), {
+        guia, ...custodioFields,
+        extraLista,
+        status: 'activo',
+        creadoPor: currentUser.email,
+        creadoEn: serverTimestamp(),
+        checkpoints: {}
+      });
+      currentViajeId = viajeRef.id;
+      viajeData = {
+        guia, cliente: client,
+        placas: placasTractor, placasTractor, placasRemolque,
+        operador: document.getElementById('operador').value,
+        acompanante,
+        sello: sello1, sello1, sello2, sello3, sello4,
+        selloR1, selloR2, selloR3, selloR4,
+        candado: document.getElementById('candado').value,
+        custodio: document.getElementById('custodio').value,
+        horaSalida: document.getElementById('hora-salida').value,
+        extraLista
+      };
+      showToast('✅ Viaje creado — ID: ' + viajeRef.id.slice(0,8));
+    }
+    // reset toggle (ambas ramas)
     window._extraLista = false;
     const btnEx = document.getElementById('btn-extra-lista');
     if (btnEx) { btnEx.style.background='#f5f5f5'; btnEx.style.color='#555'; btnEx.style.borderColor='#ccc'; btnEx.textContent='🚛 Camión fuera de lista'; }
     resetViajeState();
-    showToast('✅ Viaje creado — ID: ' + viajeRef.id.slice(0,8));
     renderCPs();
     showTab('revision');
   } catch(e) {
-    showToast('Error al crear viaje: ' + e.message);
+    showToast('Error: ' + e.message);
   }
 };
 
