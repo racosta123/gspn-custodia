@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manual de Uso · Sistema de Custodia</title>
+<style>
+  :root{
+    --navy:#0a1628; --navy2:#13233f; --gold:#c8a84b; --gold-soft:#e7d8a6;
+    --amz-dark:#232f3e; --amz-orange:#ff9900;
+    --ink:#1b2430; --ink2:#5a6573; --ink3:#8b94a2;
+    --bg:#f4f6f9; --card:#ffffff; --line:#e3e8ef;
+    --green:#3b6d11; --green-bg:#eaf3de; --red:#a32d2d; --red-bg:#fceaea;
+    --radius:14px; --shadow:0 6px 24px rgba(16,30,54,.08);
+    --maxw:1100px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.6; font-size:16px; -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,h4{line-height:1.25; color:var(--navy); margin:0 0 .4em}
+  h2{font-size:26px; letter-spacing:-.3px}
+  h3{font-size:19px}
+  h4{font-size:15px; text-transform:uppercase; letter-spacing:.06em; color:var(--gold)}
+  p{margin:0 0 1em}
+  a{color:var(--navy)}
+  small{color:var(--ink3)}
+  .reading-bar{position:fixed; top:0; left:0; height:4px; width:0; background:linear-gradient(90deg,var(--gold),var(--amz-orange)); z-index:120; transition:width .1s}
+
+  /* ─── Brand bits ─────────────────────────────── */
+  .gspn-badge{display:inline-flex; flex-direction:column; align-items:flex-start; justify-content:center;
+    background:#fff; border-radius:8px; padding:6px 12px; line-height:1; box-shadow:inset 0 0 0 1px var(--line)}
+  .gspn-badge .g1{font-weight:800; font-size:20px; color:var(--navy); letter-spacing:1px}
+  .gspn-badge .g2{font-size:7px; color:var(--ink2); letter-spacing:.12em; margin-top:3px; font-weight:600}
+  .gspn-badge.on-dark{background:transparent; box-shadow:none}
+  .gspn-badge.on-dark .g1{color:#fff}
+  .gspn-badge.on-dark .g2{color:var(--gold-soft)}
+
+  .amz{display:inline-flex; flex-direction:column; align-items:center; line-height:1}
+  .amz .wm{font-weight:800; font-size:22px; letter-spacing:-1px; color:var(--amz-dark)}
+  .amz.on-dark .wm{color:#fff}
+  .amz svg{display:block; width:78px; height:16px; margin-top:-2px}
+
+  /* ─── Header (screen) ────────────────────────── */
+  header.top{position:sticky; top:0; z-index:100; background:var(--navy);
+    color:#fff; box-shadow:0 2px 14px rgba(0,0,0,.18)}
+  .top-in{max-width:var(--maxw); margin:0 auto; padding:12px 20px;
+    display:flex; align-items:center; gap:16px}
+  .top .title{font-weight:700; font-size:15px; color:#fff}
+  .top .title span{display:block; font-size:11px; color:var(--gold-soft); font-weight:500}
+  .top .spacer{flex:1}
+  .brand-pair{display:flex; align-items:center; gap:14px}
+  .brand-div{width:1px; height:30px; background:rgba(255,255,255,.18)}
+
+  /* ─── Layout ─────────────────────────────────── */
+  .wrap{max-width:var(--maxw); margin:0 auto; padding:0 20px; display:flex; gap:34px; align-items:flex-start}
+  nav.toc{position:sticky; top:78px; width:240px; flex:none; padding:22px 0; max-height:calc(100vh - 90px); overflow:auto}
+  nav.toc .toc-h{font-size:11px; text-transform:uppercase; letter-spacing:.1em; color:var(--ink3); margin:0 0 10px 14px}
+  nav.toc a{display:block; padding:7px 14px; border-left:3px solid transparent; color:var(--ink2);
+    text-decoration:none; font-size:14px; border-radius:0 6px 6px 0}
+  nav.toc a:hover{background:#eef2f7; color:var(--navy)}
+  nav.toc a.active{border-left-color:var(--gold); color:var(--navy); font-weight:600; background:#eef2f7}
+  main{flex:1; min-width:0; padding:24px 0 80px}
+
+  section.block{background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    padding:30px 32px; margin:0 0 26px; box-shadow:var(--shadow); scroll-margin-top:90px}
+  .kicker{display:inline-block; font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase;
+    color:var(--gold); background:var(--navy); padding:5px 11px; border-radius:30px; margin-bottom:14px}
+
+  /* ─── Cover ──────────────────────────────────── */
+  .cover{background:linear-gradient(160deg,var(--navy),var(--navy2)); color:#fff; border:none;
+    border-radius:18px; padding:54px 44px; margin:26px 0; position:relative; overflow:hidden}
+  .cover:before{content:""; position:absolute; right:-60px; top:-60px; width:240px; height:240px;
+    border-radius:50%; background:radial-gradient(circle,rgba(200,168,75,.25),transparent 70%)}
+  .cover .gold-line{width:60px; height:4px; background:var(--gold); border-radius:3px; margin:20px 0}
+  .cover h1{color:#fff; font-size:38px; letter-spacing:-.5px; margin:0}
+  .cover .sub{color:var(--gold-soft); font-size:18px; margin-top:8px}
+  .cover .cover-foot{display:flex; align-items:center; gap:20px; margin-top:40px}
+  .cover .meta{margin-left:auto; text-align:right; font-size:12px; color:rgba(255,255,255,.7)}
+
+  /* ─── Helpers ────────────────────────────────── */
+  .lead{font-size:18px; color:var(--ink2)}
+  .grid{display:grid; gap:16px}
+  .g2{grid-template-columns:1fr 1fr}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .feature{background:#fafbfd; border:1px solid var(--line); border-radius:12px; padding:16px 18px}
+  .feature .ic{font-size:24px; margin-bottom:6px}
+  .feature h4{color:var(--navy); text-transform:none; letter-spacing:0; font-size:16px; margin-bottom:4px}
+  .feature p{margin:0; font-size:14px; color:var(--ink2)}
+
+  .steps{counter-reset:s; list-style:none; padding:0; margin:0}
+  .steps li{position:relative; padding:4px 0 18px 52px; margin:0}
+  .steps li:before{counter-increment:s; content:counter(s); position:absolute; left:0; top:0;
+    width:34px; height:34px; border-radius:50%; background:var(--navy); color:var(--gold);
+    font-weight:800; display:flex; align-items:center; justify-content:center; font-size:15px}
+  .steps li:after{content:""; position:absolute; left:16px; top:36px; bottom:2px; width:2px; background:var(--line)}
+  .steps li:last-child:after{display:none}
+  .steps li b{color:var(--navy)}
+
+  .note{border-left:4px solid var(--gold); background:#fbf7ea; padding:13px 16px; border-radius:0 10px 10px 0; margin:14px 0; font-size:14.5px}
+  .note.green{border-color:var(--green); background:var(--green-bg)}
+  .note.red{border-color:var(--red); background:var(--red-bg)}
+  .note b{color:var(--navy)}
+
+  .pill{display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; padding:4px 11px; border-radius:30px}
+  .pill.v{background:var(--green-bg); color:var(--green)}
+  .pill.r{background:var(--red-bg); color:var(--red)}
+
+  .tag{display:inline-block; font-size:12px; font-weight:700; padding:3px 9px; border-radius:6px; background:#eef2f7; color:var(--ink2)}
+
+  /* ─── Phone mockups ──────────────────────────── */
+  .demo{display:flex; gap:26px; align-items:flex-start; flex-wrap:wrap}
+  .demo .explain{flex:1; min-width:240px}
+  .phone{flex:none; width:248px; background:#0c1322; border-radius:30px; padding:12px;
+    box-shadow:0 14px 40px rgba(10,22,40,.28); border:1px solid #1d2740}
+  .phone .scr{background:#f4f6f9; border-radius:20px; overflow:hidden; min-height:430px}
+  .phone .nb{height:18px; background:#0c1322; border-radius:0 0 16px 16px; width:46%; margin:0 auto 0}
+  .ui-top{background:var(--navy); color:#fff; padding:12px 14px; display:flex; align-items:center; gap:8px}
+  .ui-top .gspn-mini{font-weight:800; color:#fff; font-size:13px; letter-spacing:.5px}
+  .ui-top .pt{margin-left:auto; font-size:10px; color:var(--gold-soft); background:rgba(255,255,255,.08); padding:3px 7px; border-radius:20px}
+  .ui-tabs{display:flex; background:#fff; border-bottom:1px solid var(--line)}
+  .ui-tabs div{flex:1; text-align:center; font-size:9px; padding:7px 2px; color:var(--ink3)}
+  .ui-tabs div.on{color:var(--navy); font-weight:700; box-shadow:inset 0 -2px 0 var(--gold)}
+  .ui-body{padding:12px}
+  .ui-field{background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:11px; color:var(--ink2); margin-bottom:8px}
+  .ui-field .lb{font-size:8.5px; color:var(--ink3); text-transform:uppercase; letter-spacing:.06em; display:block; margin-bottom:2px}
+  .ui-btn{background:var(--navy); color:#fff; text-align:center; font-size:11px; font-weight:700; padding:9px; border-radius:8px; margin-top:4px}
+  .ui-btn.g{background:#1f8a4c}
+  .ui-btn.gold{background:var(--gold); color:var(--navy)}
+  .ui-chk{display:flex; align-items:center; gap:7px; font-size:10.5px; color:var(--ink); padding:6px 0; border-bottom:1px dashed var(--line)}
+  .ui-chk .bx{width:14px; height:14px; border-radius:4px; border:1.5px solid var(--green); color:var(--green); font-size:10px; display:flex; align-items:center; justify-content:center; flex:none}
+  .ui-sem{display:flex; gap:8px; margin:10px 0}
+  .ui-sem .s{flex:1; text-align:center; font-size:9.5px; font-weight:700; padding:8px 4px; border-radius:8px; border:2px solid var(--line); color:var(--ink3)}
+  .ui-sem .s.von{border-color:var(--green); background:var(--green-bg); color:var(--green)}
+  .ui-sem .s.ron{border-color:var(--red); background:var(--red-bg); color:var(--red)}
+  .ui-cam{background:#0c1322; border-radius:10px; height:150px; position:relative; overflow:hidden; margin-bottom:8px;
+    background-image:linear-gradient(135deg,#1a2740,#0c1322)}
+  .ui-cam .seal{position:absolute; top:8px; left:8px; right:8px; display:flex; justify-content:space-between; align-items:flex-start}
+  .ui-cam .seal .l{background:#fff; color:var(--navy); font-weight:800; font-size:9px; padding:3px 6px; border-radius:4px}
+  .ui-cam .seal .dt{color:#fff; font-size:8px; text-align:right; text-shadow:0 1px 2px #000}
+  .ui-cam .rec{position:absolute; top:8px; right:8px; background:rgba(0,0,0,.55); color:#fff; font-size:8px; padding:3px 7px; border-radius:20px; display:flex; gap:4px; align-items:center}
+  .ui-cam .rec b{width:7px; height:7px; border-radius:50%; background:#ff3b3b; display:inline-block}
+  .ui-cam .shutter{position:absolute; bottom:8px; left:50%; transform:translateX(-50%); width:34px; height:34px; border-radius:50%; background:#fff; box-shadow:0 0 0 3px rgba(255,255,255,.35)}
+  .ui-dots{display:flex; justify-content:space-between; padding:8px 4px; gap:4px}
+  .ui-dots .d{flex:1; text-align:center; font-size:7.5px; color:var(--ink3)}
+  .ui-dots .d .c{width:16px; height:16px; border-radius:50%; margin:0 auto 3px; background:#dfe5ee; color:#fff; font-size:8px; display:flex; align-items:center; justify-content:center}
+  .ui-dots .d.ok .c{background:var(--green)}
+  .ui-dots .d.now .c{background:var(--gold); color:var(--navy)}
+  .cap{font-size:12px; color:var(--ink3); text-align:center; margin-top:8px}
+
+  /* supervisor mock */
+  .dash{background:#fff; border:1px solid var(--line); border-radius:14px; overflow:hidden; box-shadow:var(--shadow)}
+  .dash .dt{background:var(--navy); color:#fff; padding:12px 16px; display:flex; align-items:center; gap:10px; font-weight:700; font-size:14px}
+  .dash .dt .pt{margin-left:auto; font-size:11px; color:var(--gold-soft); font-weight:500}
+  .stats{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; padding:14px}
+  .stat{background:#fafbfd; border:1px solid var(--line); border-radius:10px; padding:12px; text-align:center}
+  .stat .n{font-size:26px; font-weight:800; color:var(--navy)}
+  .stat .l{font-size:11px; color:var(--ink2)}
+  .stat.v .n{color:var(--green)} .stat.r .n{color:var(--red)}
+  .tcard{display:flex; align-items:center; gap:12px; padding:12px 16px; border-top:1px solid var(--line)}
+  .tcard .ic{width:34px; height:34px; border-radius:8px; background:#eef2f7; display:flex; align-items:center; justify-content:center; font-size:16px}
+  .tcard .gd{font-weight:700; color:var(--navy); font-size:14px}
+  .tcard .mt{font-size:12px; color:var(--ink2)}
+  .tcard .badges{margin-left:auto; display:flex; gap:5px}
+  .cpd{font-size:9px; font-weight:700; padding:3px 6px; border-radius:5px; background:#eef2f7; color:var(--ink2)}
+  .cpd.v{background:var(--green-bg); color:var(--green)} .cpd.r{background:var(--red-bg); color:var(--red)}
+
+  table.kv{width:100%; border-collapse:collapse; font-size:14.5px; margin:6px 0}
+  table.kv td{padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top}
+  table.kv td:first-child{font-weight:600; color:var(--navy); width:38%}
+
+  details.faq{background:#fafbfd; border:1px solid var(--line); border-radius:10px; padding:0 16px; margin:10px 0}
+  details.faq summary{cursor:pointer; padding:14px 0; font-weight:600; color:var(--navy); list-style:none; display:flex; align-items:center; gap:10px}
+  details.faq summary::-webkit-details-marker{display:none}
+  details.faq summary:before{content:"+"; width:22px; height:22px; flex:none; border-radius:6px; background:var(--navy); color:var(--gold); display:flex; align-items:center; justify-content:center; font-weight:800}
+  details.faq[open] summary:before{content:"–"}
+  details.faq .ans{padding:0 0 16px 32px; color:var(--ink2); font-size:14.5px}
+
+  .totop{position:fixed; right:22px; bottom:22px; width:46px; height:46px; border-radius:50%; background:var(--navy);
+    color:var(--gold); border:none; font-size:20px; cursor:pointer; box-shadow:var(--shadow); opacity:0; pointer-events:none; transition:.25s; z-index:90}
+  .totop.show{opacity:1; pointer-events:auto}
+
+  footer.foot{max-width:var(--maxw); margin:0 auto; padding:26px 20px 50px; color:var(--ink3); font-size:13px; text-align:center}
+
+  /* ─── Responsive ─────────────────────────────── */
+  @media(max-width:860px){
+    nav.toc{display:none}
+    .wrap{padding:0 14px}
+    section.block{padding:22px 18px}
+    .g2,.g3{grid-template-columns:1fr}
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .cover h1{font-size:28px}
+  }
+
+  /* ─── Print / PDF ────────────────────────────── */
+  @media print{
+    :root{--shadow:none}
+    body{background:#fff; font-size:11.5pt}
+    .reading-bar,header.top,nav.toc,.totop{display:none !important}
+    .wrap{display:block; max-width:none; padding:0}
+    main{padding:0}
+    section.block{border:1px solid #d8dee8; box-shadow:none; break-inside:avoid; page-break-inside:avoid; margin:0 0 14px}
+    .cover{break-after:page; page-break-after:always}
+    h2{break-after:avoid}
+    .demo{break-inside:avoid}
+    details.faq{break-inside:avoid}
+    details.faq .ans{display:block !important}
+    a{color:var(--navy); text-decoration:none}
+    @page{margin:14mm 12mm}
+  }
+</style>
+</head>
+<body>
+<div class="reading-bar" id="rbar"></div>
+
+<header class="top">
+  <div class="top-in">
+    <div class="title">Sistema de Custodia<span>Manual de uso · Operadores</span></div>
+    <div class="spacer"></div>
+    <div class="brand-pair">
+      <span class="gspn-badge on-dark"><span class="g1">GSPN</span><span class="g2">SEGURIDAD PRIVADA DEL NOROESTE</span></span>
+      <span class="brand-div"></span>
+      <span class="amz on-dark"><span class="wm">amazon</span>
+        <svg viewBox="0 0 120 26" aria-label="amazon"><path d="M6,9 C 40,28 84,28 113,10" fill="none" stroke="#ff9900" stroke-width="4.5" stroke-linecap="round"/><path d="M113,10 l-9,-1 l5,7 z" fill="#ff9900"/></svg>
+      </span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <!-- ── TOC ── -->
+  <nav class="toc" id="toc">
+    <div class="toc-h">Contenido</div>
+    <a href="#intro">1 · Introducción</a>
+    <a href="#conceptos">2 · Conceptos básicos</a>
+    <a href="#acceso">3 · Acceso al sistema</a>
+    <a href="#custodio">4 · Guía del Custodio</a>
+    <a href="#supervisor">5 · Guía del Supervisor</a>
+    <a href="#practicas">6 · Buenas prácticas</a>
+    <a href="#faq">7 · Preguntas frecuentes</a>
+    <a href="#soporte">8 · Soporte</a>
+  </nav>
+
+  <main>
+    <!-- ── COVER ── -->
+    <section class="cover">
+      <div class="brand-pair" style="gap:18px">
+        <span class="gspn-badge on-dark"><span class="g1" style="font-size:26px">GSPN</span><span class="g2">SEGURIDAD PRIVADA DEL NOROESTE</span></span>
+        <span class="brand-div" style="height:38px"></span>
+        <span class="amz on-dark"><span class="wm" style="font-size:26px">amazon</span>
+          <svg viewBox="0 0 120 26" style="width:92px"><path d="M6,9 C 40,28 84,28 113,10" fill="none" stroke="#ff9900" stroke-width="4.5" stroke-linecap="round"/><path d="M113,10 l-9,-1 l5,7 z" fill="#ff9900"/></svg>
+        </span>
+      </div>
+      <div class="gold-line"></div>
+      <h1>Manual de Uso</h1>
+      <div class="sub">Sistema de Custodia · Monitoreo de unidades en ruta</div>
+      <div class="cover-foot">
+        <span class="tag" style="background:rgba(255,255,255,.12); color:#fff">Para custodios y supervisores</span>
+        <div class="meta">
+          Documento de uso operativo<br>
+          Versión 1.0 · Junio 2026
+        </div>
+      </div>
+    </section>
+
+    <!-- ── 1 INTRO ── -->
+    <section class="block" id="intro">
+      <span class="kicker">Sección 1</span>
+      <h2>Introducción</h2>
+      <p class="lead">El Sistema de Custodia es una aplicación móvil que permite registrar, supervisar y documentar el resguardo de cada unidad a lo largo de su ruta, en tiempo real y desde el celular.</p>
+      <p>Su objetivo es dar trazabilidad y evidencia verificable de cada viaje: desde la salida de la unidad hasta su llegada, pasando por los puntos de control establecidos en el corredor. Cada revisión queda registrada con su hora, su resultado y su evidencia en video, y se comparte de inmediato con el supervisor.</p>
+      <div class="grid g3" style="margin-top:18px">
+        <div class="feature"><div class="ic">📍</div><h4>Seguimiento por puntos</h4><p>Cada unidad se verifica en 4 puntos de control sobre la ruta.</p></div>
+        <div class="feature"><div class="ic">🎥</div><h4>Evidencia en video</h4><p>Grabación con sello de fecha, hora y punto de revisión.</p></div>
+        <div class="feature"><div class="ic">📄</div><h4>Reporte inmediato</h4><p>Genera y comparte un reporte profesional con un toque.</p></div>
+      </div>
+    </section>
+
+    <!-- ── 2 CONCEPTOS ── -->
+    <section class="block" id="conceptos">
+      <span class="kicker">Sección 2</span>
+      <h2>Conceptos básicos</h2>
+      <p>Antes de empezar, conviene conocer tres ideas que se usan en todo el sistema.</p>
+
+      <h3 style="margin-top:18px">Los 4 puntos de control</h3>
+      <p>La ruta se divide en cuatro puntos de revisión. En cada uno, el custodio asignado verifica la unidad y registra el resultado.</p>
+      <div class="ui-dots" style="background:#fafbfd;border:1px solid var(--line);border-radius:12px;margin:10px 0">
+        <div class="d ok"><div class="c">✓</div>El Desengaño</div>
+        <div class="d ok"><div class="c">✓</div>Querobabi</div>
+        <div class="d now"><div class="c">3</div>Cucapá</div>
+        <div class="d"><div class="c">4</div>El Centinela</div>
+      </div>
+      <small>El recorrido avanza de un punto al siguiente. La barra de ruta muestra cuáles ya se revisaron (✓), cuál está en curso y cuáles faltan.</small>
+
+      <h3 style="margin-top:22px">El semáforo de revisión</h3>
+      <p>Al terminar cada punto, el custodio marca el resultado con un semáforo:</p>
+      <div style="display:flex; gap:12px; flex-wrap:wrap; margin:6px 0 4px">
+        <span class="pill v">🟢 Verde — Todo en orden</span>
+        <span class="pill r">🔴 Rojo — Se detectó una novedad</span>
+      </div>
+      <div class="note red"><b>Importante:</b> cuando el resultado es <b>rojo</b>, es obligatorio grabar el video de revisión completo de la unidad como respaldo de la novedad.</div>
+
+      <h3 style="margin-top:22px">El VRID</h3>
+      <p>Es el identificador único de cada viaje. Sirve para localizar la unidad en el sistema, evitar duplicados y ligar toda la información (revisiones, videos y reporte) a ese viaje en particular.</p>
+    </section>
+
+    <!-- ── 3 ACCESO ── -->
+    <section class="block" id="acceso">
+      <span class="kicker">Sección 3</span>
+      <h2>Acceso al sistema</h2>
+      <div class="demo">
+        <div class="explain">
+          <p>El sistema se abre desde el ícono de la aplicación en el celular. La primera pantalla pide tus credenciales.</p>
+          <ol class="steps">
+            <li>Abre la aplicación desde la pantalla de inicio del celular.</li>
+            <li>Escribe tu <b>correo</b> y tu <b>contraseña</b> asignados.</li>
+            <li>Presiona <b>INGRESAR</b>.</li>
+            <li>El sistema reconoce tu <b>punto asignado</b> y abre tu pantalla de trabajo.</li>
+          </ol>
+          <div class="note"><b>Tu punto asignado:</b> cada custodio ve únicamente el punto que le corresponde. El supervisor ve todos los puntos y el tablero general.</div>
+        </div>
+        <div class="phone">
+          <div class="scr">
+            <div class="ui-top"><span class="gspn-mini">GSPN</span></div>
+            <div class="ui-body" style="padding:22px 16px">
+              <div style="text-align:center; color:var(--gold); font-weight:800; font-size:13px; letter-spacing:.08em; margin:6px 0 2px">SISTEMA DE CUSTODIA</div>
+              <div style="text-align:center; font-size:10px; color:var(--ink3); margin-bottom:16px">Ingrese sus credenciales</div>
+              <div class="ui-field"><span class="lb">Correo electrónico</span>operador@correo.com</div>
+              <div class="ui-field"><span class="lb">Contraseña</span>••••••••</div>
+              <div class="ui-btn gold">INGRESAR</div>
+            </div>
+          </div>
+          <div class="nb"></div>
+        </div>
+      </div>
+      <p class="cap">Pantalla de acceso</p>
+    </section>
+
+    <!-- ── 4 CUSTODIO ── -->
+    <section class="block" id="custodio">
+      <span class="kicker">Sección 4 · Rol Custodio</span>
+      <h2>Guía del Custodio</h2>
+      <p class="lead">El custodio en campo trabaja con cuatro pestañas: <b>Unidad</b>, <b>Revisión</b>, <b>Evidencia</b> y <b>Reporte</b>. Este es el flujo completo de un viaje.</p>
+
+      <!-- 4.1 Unidad -->
+      <h3 style="margin-top:24px">4.1 · Registrar o abrir un viaje (pestaña Unidad)</h3>
+      <div class="demo">
+        <div class="explain">
+          <p>En la pestaña <b>Unidad</b> registras los datos de la unidad que vas a custodiar, o abres un viaje ya cargado por el supervisor escribiendo su VRID.</p>
+          <ol class="steps">
+            <li>Escribe el <b>VRID</b>. Si el viaje ya existe, el sistema lo completa automáticamente para no duplicarlo.</li>
+            <li>Captura los datos de la unidad: <b>operador</b>, <b>acompañante</b>, <b>placas de tractor y remolque</b>, <b>sellos</b> y <b>número de candado</b>.</li>
+            <li>Si es una unidad que no viene en la lista oficial, activa <b>“Camión fuera de lista”</b>.</li>
+            <li>Confirma la <b>hora de salida</b> y guarda. El viaje queda activo.</li>
+          </ol>
+          <div class="note"><b>Tip:</b> puedes registrar <b>varios sellos</b> en un mismo viaje. Captúralos tal como vienen físicamente en la unidad.</div>
+        </div>
+        <div class="phone">
+          <div class="scr">
+            <div class="ui-top"><span class="gspn-mini">GSPN</span><span class="pt">📍 El Desengaño</span></div>
+            <div class="ui-tabs"><div class="on">Unidad</div><div>Revisión</div><div>Evidencia</div><div>Reporte</div></div>
+            <div class="ui-body">
+              <div class="ui-field"><span class="lb">VRID</span>1A2B3C4D5E</div>
+              <div class="ui-field"><span class="lb">Operador</span>Juan Pérez</div>
+              <div style="display:flex; gap:8px">
+                <div class="ui-field" style="flex:1"><span class="lb">Placas tractor</span>ABC-12-34</div>
+                <div class="ui-field" style="flex:1"><span class="lb">Remolque</span>XYZ-98-76</div>
+              </div>
+              <div class="ui-field"><span class="lb">Sellos</span>S-00123, S-00124</div>
+              <div class="ui-btn">Guardar viaje</div>
+            </div>
+          </div>
+          <div class="nb"></div>
+        </div>
+      </div>
+
+      <!-- 4.2 Revisión -->
+      <h3 style="margin-top:28px">4.2 · Revisar el punto de control (pestaña Revisión)</h3>
+      <div class="demo">
+        <div class="explain">
+          <p>Aquí realizas la verificación del punto que te corresponde. El sistema te muestra una <b>lista de revisión</b> adaptada a tu punto.</p>
+          <ol class="steps">
+            <li>Marca cada elemento de la <b>lista de revisión</b> (sellos, candado, lona y puertas, estado del vehículo, etc.).</li>
+            <li>Registra la <b>hora de llegada</b> a tu punto.</li>
+            <li>Selecciona el <b>semáforo</b>: 🟢 verde si todo está en orden, 🔴 rojo si hay novedad.</li>
+            <li>Escribe las <b>observaciones</b>. Puedes <b>dictarlas por voz</b> con el botón 🎤 en lugar de escribirlas.</li>
+            <li>Presiona <b>“Marcar completado y guardar”</b>.</li>
+          </ol>
+          <div class="note green"><b>Se guarda solo:</b> al guardar, tu revisión se comparte de inmediato con el supervisor, sin pasos adicionales.</div>
+        </div>
+        <div class="phone">
+          <div class="scr">
+            <div class="ui-top"><span class="gspn-mini">GSPN</span><span class="pt">📍 Cucapá</span></div>
+            <div class="ui-tabs"><div>Unidad</div><div class="on">Revisión</div><div>Evidencia</div><div>Reporte</div></div>
+            <div class="ui-body">
+              <div class="ui-chk"><span class="bx">✓</span> Sellos íntegros y correctos</div>
+              <div class="ui-chk"><span class="bx">✓</span> Candado colocado</div>
+              <div class="ui-chk"><span class="bx">✓</span> Lona y puertas en buen estado</div>
+              <div class="ui-field" style="margin-top:8px"><span class="lb">Hora de llegada</span>14:35</div>
+              <div class="ui-sem"><div class="s von">🟢 Verde</div><div class="s">🔴 Rojo</div></div>
+              <div class="ui-field"><span class="lb">Observaciones 🎤</span>Sin novedad. Unidad en orden.</div>
+              <div class="ui-btn">Marcar completado y guardar</div>
+            </div>
+          </div>
+          <div class="nb"></div>
+        </div>
+      </div>
+
+      <!-- 4.3 Evidencia -->
+      <h3 style="margin-top:28px">4.3 · Grabar la evidencia en video (pestaña Evidencia)</h3>
+      <div class="demo">
+        <div class="explain">
+          <p>La pestaña <b>Evidencia</b> abre la cámara para grabar el video del resguardo. Al iniciar, el sistema captura un <b>sello con la marca de la empresa, la fecha, la hora y el punto</b>, que sirve como respaldo de autenticidad.</p>
+          <ol class="steps">
+            <li>Apunta la cámara a la unidad. Usa 🔄 para <b>voltear</b> entre cámara trasera y frontal.</li>
+            <li>Presiona el botón ⏺ para <b>iniciar</b> la grabación. Verás el indicador <b>REC</b> y el tiempo.</li>
+            <li>Graba el recorrido de revisión necesario.</li>
+            <li>Presiona ⏹ para <b>detener</b>. El video y el sello se guardan automáticamente.</li>
+          </ol>
+          <div class="note red"><b>Recuerda:</b> si el semáforo del punto es <b>rojo</b>, el video de revisión completo es obligatorio.</div>
+        </div>
+        <div class="phone">
+          <div class="scr">
+            <div class="ui-top"><span class="gspn-mini">GSPN</span><span class="pt">📍 Cucapá</span></div>
+            <div class="ui-tabs"><div>Unidad</div><div>Revisión</div><div class="on">Evidencia</div><div>Reporte</div></div>
+            <div class="ui-body">
+              <div class="ui-cam">
+                <div class="seal">
+                  <span class="l">GSPN</span>
+                  <span class="dt">06/06/2026 14:36<br>Cucapá · Amazon</span>
+                </div>
+                <div class="rec"><b></b> REC 0:08</div>
+                <div class="shutter"></div>
+              </div>
+              <div style="display:flex; gap:8px">
+                <div class="ui-btn" style="flex:1; background:#33415a">🔄 Voltear</div>
+                <div class="ui-btn" style="flex:1; background:#a32d2d">⏺ Grabar</div>
+              </div>
+            </div>
+          </div>
+          <div class="nb"></div>
+        </div>
+      </div>
+
+      <!-- 4.4 Reporte -->
+      <h3 style="margin-top:28px">4.4 · Generar y enviar el reporte (pestaña Reporte)</h3>
+      <div class="demo">
+        <div class="explain">
+          <p>Cuando terminas tu punto, la pestaña <b>Reporte</b> arma un documento profesional con todos los datos del viaje y el estado de cada punto revisado hasta el momento.</p>
+          <ol class="steps">
+            <li>Revisa que los datos del viaje sean correctos.</li>
+            <li>Presiona <b>“Liberar camión y enviar reporte”</b> para liberar tu punto y compartir el reporte.</li>
+            <li>El reporte se genera en <b>PDF</b> y se comparte por <b>mensajería</b> con tu supervisor.</li>
+            <li>Cuando se completa el <b>último punto</b>, aparece <b>“🏁 Cerrar servicio y enviar reporte”</b> para dar por terminado el viaje.</li>
+          </ol>
+          <div class="note"><b>Reporte acumulativo:</b> cada reporte incluye lo revisado en los puntos anteriores, así el documento final refleja todo el recorrido.</div>
+        </div>
+        <div class="phone">
+          <div class="scr">
+            <div class="ui-top"><span class="gspn-mini">GSPN</span><span class="pt">📍 El Centinela</span></div>
+            <div class="ui-tabs"><div>Unidad</div><div>Revisión</div><div>Evidencia</div><div class="on">Reporte</div></div>
+            <div class="ui-body">
+              <div style="font-weight:800;color:var(--navy);font-size:12px;text-align:center;margin:4px 0 8px">Reporte de Custodia</div>
+              <div class="ui-dots" style="margin-bottom:8px">
+                <div class="d ok"><div class="c">✓</div>Deseng.</div>
+                <div class="d ok"><div class="c">✓</div>Quero.</div>
+                <div class="d ok"><div class="c">✓</div>Cucapá</div>
+                <div class="d now"><div class="c">4</div>Centi.</div>
+              </div>
+              <div class="ui-btn g">📱 Liberar camión y enviar reporte</div>
+              <div class="ui-btn gold" style="margin-top:6px">🏁 Cerrar servicio y enviar reporte</div>
+            </div>
+          </div>
+          <div class="nb"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── 5 SUPERVISOR ── -->
+    <section class="block" id="supervisor">
+      <span class="kicker">Sección 5 · Rol Supervisor</span>
+      <h2>Guía del Supervisor</h2>
+      <p class="lead">El supervisor cuenta con un <b>tablero general</b> que muestra todos los viajes en tiempo real, con estadísticas y el detalle de cada unidad.</p>
+
+      <div class="dash" style="margin:18px 0">
+        <div class="dt">🛡️ Tablero de Supervisión <span class="pt">Sesión: Supervisor</span></div>
+        <div class="stats">
+          <div class="stat"><div class="n">12</div><div class="l">Activos</div></div>
+          <div class="stat v"><div class="n">28</div><div class="l">En verde</div></div>
+          <div class="stat r"><div class="n">2</div><div class="l">En rojo</div></div>
+          <div class="stat"><div class="n">9</div><div class="l">Completados</div></div>
+        </div>
+        <div class="tcard">
+          <div class="ic">🚚</div>
+          <div><div class="gd">VRID 1A2B3C4D5E</div><div class="mt">Amazon · ABC-12-34</div></div>
+          <div class="badges"><span class="cpd v">Deseng. ✔</span><span class="cpd v">Quero. ✔</span><span class="cpd">Cucapá</span><span class="cpd">Centi.</span></div>
+        </div>
+        <div class="tcard">
+          <div class="ic">⚠️</div>
+          <div><div class="gd">VRID 6F7G8H9I0J</div><div class="mt">Amazon · DEF-56-78</div></div>
+          <div class="badges"><span class="cpd v">Deseng. ✔</span><span class="cpd r">Quero. 🔴</span><span class="cpd">Cucapá</span><span class="cpd">Centi.</span></div>
+        </div>
+      </div>
+
+      <h3>Qué puede hacer el supervisor</h3>
+      <div class="grid g2" style="margin:8px 0 6px">
+        <div class="feature"><div class="ic">📊</div><h4>Ver el panorama general</h4><p>Total de viajes activos, completados y cuántos puntos resultaron en verde o en rojo.</p></div>
+        <div class="feature"><div class="ic">📥</div><h4>Cargar viajes</h4><p>Importar la programación de viajes desde un archivo de Excel, con vista previa antes de confirmar.</p></div>
+        <div class="feature"><div class="ic">🔎</div><h4>Filtrar y buscar</h4><p>Filtrar por estado (pendiente, activo, completado), por tipo de viaje y por fecha.</p></div>
+        <div class="feature"><div class="ic">🔄</div><h4>Seguimiento en vivo</h4><p>El tablero se actualiza solo conforme los custodios completan sus puntos. No hay que recargar.</p></div>
+      </div>
+
+      <h4 style="margin-top:18px">Detalle de un viaje</h4>
+      <p>Al tocar cualquier tarjeta, el supervisor ve el detalle completo del viaje:</p>
+      <table class="kv">
+        <tr><td>Identificación</td><td>VRID, operador, acompañante, placas y sellos</td></tr>
+        <tr><td>Avance</td><td>Estado de cada uno de los 4 puntos (pendiente / verde / rojo) y hora de cada revisión</td></tr>
+        <tr><td>Observaciones</td><td>Las notas que capturó cada custodio en su punto</td></tr>
+        <tr><td>Estado del servicio</td><td>Activo o completado</td></tr>
+      </table>
+
+      <ol class="steps" style="margin-top:14px">
+        <li>Selecciona el viaje en la lista para ver su <b>detalle</b>.</li>
+        <li>Da seguimiento al <b>avance por puntos</b> conforme se actualiza en vivo.</li>
+        <li>Atiende de inmediato cualquier viaje marcado en <b>🔴 rojo</b>.</li>
+        <li>Confirma el <b>cierre del servicio</b> cuando la unidad completa su ruta.</li>
+      </ol>
+    </section>
+
+    <!-- ── 6 PRACTICAS ── -->
+    <section class="block" id="practicas">
+      <span class="kicker">Sección 6</span>
+      <h2>Buenas prácticas</h2>
+      <div class="grid g2">
+        <div class="feature"><div class="ic">🔋</div><h4>Batería y señal</h4><p>Inicia tu turno con el celular cargado. La app funciona aun con señal intermitente y sincroniza cuando se recupera.</p></div>
+        <div class="feature"><div class="ic">⏱️</div><h4>Registra a tiempo</h4><p>Captura la hora de llegada y la revisión en el momento, no después. Así la evidencia es precisa.</p></div>
+        <div class="feature"><div class="ic">🔴</div><h4>Ante una novedad</h4><p>Marca rojo, describe con claridad en observaciones y graba el video completo. Avisa a tu supervisor.</p></div>
+        <div class="feature"><div class="ic">🔒</div><h4>Cuida tu acceso</h4><p>Tu correo y contraseña son personales. No los compartas. Cierra sesión si prestas el equipo.</p></div>
+        <div class="feature"><div class="ic">🎥</div><h4>Buen encuadre</h4><p>Graba con buena luz y enfoca sellos, candado, placas y puertas. Mantén la unidad centrada.</p></div>
+        <div class="feature"><div class="ic">✅</div><h4>Confirma el guardado</h4><p>Espera el aviso de confirmación al guardar cada paso antes de continuar.</p></div>
+      </div>
+    </section>
+
+    <!-- ── 7 FAQ ── -->
+    <section class="block" id="faq">
+      <span class="kicker">Sección 7</span>
+      <h2>Preguntas frecuentes</h2>
+
+      <details class="faq" open><summary>¿Qué hago si no me aparece mi punto?</summary>
+        <div class="ans">Verifica que iniciaste sesión con tu correo asignado. Cada custodio ve solo su punto de control. Si el problema continúa, contacta a tu supervisor.</div></details>
+
+      <details class="faq"><summary>¿Puedo trabajar sin internet?</summary>
+        <div class="ans">Sí, puedes capturar revisiones aun con señal débil o intermitente. La información se sincroniza automáticamente cuando la conexión se restablece.</div></details>
+
+      <details class="faq"><summary>¿Qué pasa si el resultado de un punto es rojo?</summary>
+        <div class="ans">Debes describir la novedad en observaciones y grabar el video de revisión completo de la unidad. El viaje se marca con alerta para que el supervisor lo atienda de inmediato.</div></details>
+
+      <details class="faq"><summary>¿Cómo se comparte el reporte?</summary>
+        <div class="ans">Con el botón de reporte, el sistema genera un documento PDF y lo comparte por mensajería con tu supervisor. No necesitas armarlo manualmente.</div></details>
+
+      <details class="faq"><summary>Grabé un viaje con datos equivocados, ¿qué hago?</summary>
+        <div class="ans">Si el viaje ya existía, escribe el VRID y el sistema lo completa sin duplicarlo. Para correcciones mayores, repórtalo con tu supervisor.</div></details>
+
+      <details class="faq"><summary>¿Dónde queda guardado el video?</summary>
+        <div class="ans">Al detener la grabación, el video y su sello de evidencia se guardan en el dispositivo y quedan ligados al viaje para el reporte.</div></details>
+    </section>
+
+    <!-- ── 8 SOPORTE ── -->
+    <section class="block" id="soporte">
+      <span class="kicker">Sección 8</span>
+      <h2>Soporte</h2>
+      <p>Para dudas sobre el uso del sistema, reportar una incidencia o solicitar acceso, comunícate con la coordinación de GSPN.</p>
+      <table class="kv">
+        <tr><td>Empresa</td><td>GSPN — Grupo de Seguridad Privada del Noroeste</td></tr>
+        <tr><td>Atención</td><td>Coordinación de Custodia</td></tr>
+        <tr><td>Teléfono / WhatsApp</td><td>__________________________</td></tr>
+        <tr><td>Correo</td><td>__________________________</td></tr>
+        <tr><td>Horario</td><td>__________________________</td></tr>
+      </table>
+      <div class="note">Completa los datos de contacto antes de entregar este manual.</div>
+    </section>
+
+  </main>
+</div>
+
+<button class="totop" id="totop" aria-label="Ir arriba">↑</button>
+
+<footer class="foot">
+  GSPN — Grupo de Seguridad Privada del Noroeste &nbsp;·&nbsp; Manual de Uso del Sistema de Custodia &nbsp;·&nbsp; Documento operativo para Amazon<br>
+  <small>Uso interno. Versión 1.0 · Junio 2026.</small>
+</footer>
+
+<script>
+  // Barra de lectura
+  var rbar = document.getElementById('rbar');
+  // Botón ir arriba
+  var totop = document.getElementById('totop');
+  totop.addEventListener('click', function(){ window.scrollTo({top:0, behavior:'smooth'}); });
+
+  window.addEventListener('scroll', function(){
+    var h = document.documentElement;
+    var sc = h.scrollTop, max = h.scrollHeight - h.clientHeight;
+    rbar.style.width = (max>0 ? (sc/max*100) : 0) + '%';
+    totop.classList.toggle('show', sc > 400);
+  });
+
+  // Scrollspy: resalta la sección activa en el índice
+  var links = Array.prototype.slice.call(document.querySelectorAll('nav.toc a'));
+  var secs = links.map(function(a){ return document.querySelector(a.getAttribute('href')); });
+  function spy(){
+    var pos = window.scrollY + 120, idx = 0;
+    for (var i=0;i<secs.length;i++){ if (secs[i] && secs[i].offsetTop <= pos) idx = i; }
+    links.forEach(function(a,i){ a.classList.toggle('active', i===idx); });
+  }
+  window.addEventListener('scroll', spy); spy();
+</script>
+</body>
+</html>
