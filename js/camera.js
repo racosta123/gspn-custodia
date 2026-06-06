@@ -3,6 +3,30 @@
 // Usa canvas para grabar video + overlay juntos
 // ═══════════════════════════════════════════════
 
+// Polyfill de CanvasRenderingContext2D.roundRect para iOS Safari < 15.4 y
+// Chrome < 99, donde el método no existe y el overlay fallaría silenciosamente.
+if (typeof CanvasRenderingContext2D !== 'undefined' &&
+    !CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+    if (typeof r === 'number') r = [r, r, r, r];
+    else if (Array.isArray(r)) {
+      if (r.length === 1) r = [r[0], r[0], r[0], r[0]];
+      else if (r.length === 2) r = [r[0], r[1], r[0], r[1]];
+      else if (r.length === 3) r = [r[0], r[1], r[2], r[1]];
+    } else r = [0, 0, 0, 0];
+    // Limitar el radio a la mitad del lado más corto
+    var max = Math.min(Math.abs(w), Math.abs(h)) / 2;
+    r = r.map(function(v) { return Math.min(v, max); });
+    this.moveTo(x + r[0], y);
+    this.arcTo(x + w, y,     x + w, y + h, r[1]);
+    this.arcTo(x + w, y + h, x,     y + h, r[2]);
+    this.arcTo(x,     y + h, x,     y,     r[3]);
+    this.arcTo(x,     y,     x + w, y,     r[0]);
+    this.closePath();
+    return this;
+  };
+}
+
 var camStream = null;
 var grabador = null;
 var camChunks = [];
@@ -12,13 +36,13 @@ var camGrabando = false;
 var camFacing = 'environment';
 var camRelojTimer = null;
 var camCpActual = null;
-var canvasStream = null;
 var animFrame = null;
+var camSelloBlob = null; // foto-sello (frame con marca de agua) capturada al iniciar
 
 var CAM_NOMBRES = {
   'desengano': 'El Desengaño',
   'querobabi': 'Querobabi',
-  'sonoita': 'Cucapá',
+  'cucapa': 'Cucapá',
   'centinela': 'El Centinela'
 };
 
@@ -233,51 +257,57 @@ function dibujarFrame(canvas, ctx, vid, cpId, cliente) {
   ctx.shadowBlur = 0;
 }
 
-// Iniciar grabación CON canvas overlay
+// Captura una foto-sello (frame actual con marca de agua quemada) como evidencia
+// del inicio del servicio. Se guarda el blob en camSelloBlob para entregarlo al detener.
+function camCapturarSello(cpId, cliente) {
+  var vid = document.getElementById('cam-video');
+  if (!vid) return;
+
+  function hacer() {
+    var vt = camStream ? camStream.getVideoTracks()[0] : null;
+    var settings = vt ? vt.getSettings() : { width: 1280, height: 720 };
+    var W = settings.width || 1280;
+    var H = settings.height || 720;
+
+    var canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    var ctx = canvas.getContext('2d');
+    // camGrabando es false en este punto → dibujarFrame NO pinta el badge REC
+    dibujarFrame(canvas, ctx, vid, cpId, cliente);
+
+    canvas.toBlob(function(blob) {
+      camSelloBlob = blob || null;
+      if (blob) log_cam('Foto-sello capturada (' + Math.round(blob.size/1024) + ' KB)');
+    }, 'image/jpeg', 0.9);
+  }
+
+  if (vid.readyState >= 2) hacer();
+  else requestAnimationFrame(hacer);
+}
+
+// Iniciar grabación: video CRUDO de la cámara (ligero, sin canvas) + foto-sello al inicio
 function camIniciarGrabacion() {
   if (!camStream) { showToast('Espera a que la cámara inicie'); return; }
 
   camChunks = [];
+  camSelloBlob = null;
   camSegundos = 0;
 
-  var vid = document.getElementById('cam-video');
-  var vt = camStream.getVideoTracks()[0];
-  var settings = vt ? vt.getSettings() : { width: 1280, height: 720 };
-  var W = settings.width || 1280;
-  var H = settings.height || 720;
-
-  // Crear canvas oculto del mismo tamaño que el video
-  var canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
-  var ctx = canvas.getContext('2d');
   var cpId = camCpActual;
   var cliente = (window.viajeData && window.viajeData.cliente) ? window.viajeData.cliente : '';
 
-  // Animar canvas a 30fps
-  function dibujar() {
-    dibujarFrame(canvas, ctx, vid, cpId, cliente);
-    animFrame = requestAnimationFrame(dibujar);
-  }
-  dibujar();
+  // 1. Capturar foto-sello con marca de agua (evidencia del arranque)
+  camCapturarSello(cpId, cliente);
 
-  // Capturar canvas como stream de video
-  var canvasVideoStream = canvas.captureStream(30);
-
-  // Agregar audio del stream original
-  var audioTracks = camStream.getAudioTracks();
-  audioTracks.forEach(function(track) {
-    canvasVideoStream.addTrack(track);
-  });
-
-  canvasStream = canvasVideoStream;
-
-  // Grabar el canvas stream (con overlay quemado)
+  // 2. Grabar el stream CRUDO de la cámara directamente. Sin canvas ni
+  //    requestAnimationFrame → usa codificación por hardware, ligero para grabaciones
+  //    largas (~1 h) y no se congela cuando la pantalla pasa a segundo plano.
   var mime = camGetMime();
   try {
-    grabador = mime ? new MediaRecorder(canvasStream, { mimeType: mime }) : new MediaRecorder(canvasStream);
+    grabador = mime ? new MediaRecorder(camStream, { mimeType: mime }) : new MediaRecorder(camStream);
   } catch(e) {
-    try { grabador = new MediaRecorder(canvasStream); }
+    try { grabador = new MediaRecorder(camStream); }
     catch(e2) { showToast('Grabación no soportada'); return; }
   }
 
@@ -312,7 +342,7 @@ function camIniciarGrabacion() {
     if (el) el.textContent = m + ':' + (s < 10 ? '0' : '') + s;
   }, 1000);
 
-  showToast('🔴 Grabando con overlay GSPN — toca ⏹ para detener');
+  showToast('🔴 Grabando — sello de evidencia capturado al inicio');
 }
 
 // Parar grabación
@@ -336,35 +366,51 @@ function camPararGrabacion(guardar) {
   }
 }
 
-// Guardar video
-function camGuardarVideo() {
-  if (!camChunks || camChunks.length === 0) {
-    showToast('No se grabaron datos de video');
-    return;
-  }
-
-  var mimeType = (grabador && grabador.mimeType) ? grabador.mimeType : 'video/webm';
-  var ext = mimeType.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
-  var blob = new Blob(camChunks, { type: mimeType });
-  var ahora = new Date();
-  var cpCorto = { 'desengano':'ElDesengano', 'querobabi':'Querobabi', 'sonoita':'Sonoita', 'centinela':'ElCentinela' };
-  var fname = 'GSPN_' + (cpCorto[camCpActual] || camCpActual) + '_' + ahora.toISOString().slice(0,19).replace(/[:.]/g,'-') + '.' + ext;
-
+// Guardar un blob como archivo: descarga en Android/escritorio; abrir en pestaña en iOS
+function camGuardarArchivo(blob, fname, msgOk) {
+  if (!blob) return;
   var url = URL.createObjectURL(blob);
   var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
-
   if (isIOS) {
     var tab = window.open(url, '_blank');
-    if (!tab) showToast('Activa ventanas emergentes para guardar el video');
-    else showToast('📹 Mantén presionado el video para guardarlo');
+    if (!tab) showToast('Activa ventanas emergentes para guardar el archivo');
+    else showToast('📥 Mantén presionado para guardar: ' + fname);
     setTimeout(function() { URL.revokeObjectURL(url); }, 60000);
   } else {
     var a = document.createElement('a');
     a.href = url; a.download = fname;
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(function() { URL.revokeObjectURL(url); }, 8000);
-    showToast('✅ Video guardado: ' + fname);
+    if (msgOk) showToast(msgOk);
   }
+}
+
+// Guardar video crudo + foto-sello con marca de agua al detener la grabación
+function camGuardarVideo() {
+  var ahora = new Date();
+  var cpCorto = { 'desengano':'ElDesengano', 'querobabi':'Querobabi', 'cucapa':'Cucapa', 'centinela':'ElCentinela' };
+  var corto = cpCorto[camCpActual] || camCpActual;
+  var ts = ahora.toISOString().slice(0,19).replace(/[:.]/g,'-');
+  var selloName = 'GSPN_SELLO_' + corto + '_' + ts + '.jpg';
+
+  // Sin datos de video: rescatar al menos el sello si se capturó
+  if (!camChunks || camChunks.length === 0) {
+    showToast('No se grabaron datos de video');
+    if (camSelloBlob) camGuardarArchivo(camSelloBlob, selloName, '📸 Sello guardado');
+    camSelloBlob = null;
+    setTimeout(function() { closeCamera(); }, 500);
+    return;
+  }
+
+  var mimeType = (grabador && grabador.mimeType) ? grabador.mimeType : 'video/webm';
+  var ext = mimeType.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+  var blob = new Blob(camChunks, { type: mimeType });
+  var fname = 'GSPN_' + corto + '_' + ts + '.' + ext;
+
+  // 1. Video crudo (entregable principal)
+  camGuardarArchivo(blob, fname, '✅ Video guardado: ' + fname);
+  // 2. Foto-sello con marca de agua (evidencia del inicio)
+  if (camSelloBlob) camGuardarArchivo(camSelloBlob, selloName, '📸 Sello con marca guardado');
 
   // Registrar en lista
   if (!window.videoLists) window.videoLists = {};
@@ -379,9 +425,10 @@ function camGuardarVideo() {
   if (vl) {
     var d = document.createElement('div');
     d.className = 'vid-item';
-    d.textContent = '📹 ' + etiqueta;
+    d.textContent = '📹 ' + etiqueta + (camSelloBlob ? '  📸 sello' : '');
     vl.appendChild(d);
   }
 
+  camSelloBlob = null;
   setTimeout(function() { closeCamera(); }, 500);
 }

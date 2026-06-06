@@ -354,6 +354,19 @@ const db = getFirestore(app);
 
 const PUNTO_DEFAULT = { id:'desengano', name:'El Desengaño', loc:'Tramo Los Mochis - Navojoa', num:1 };
 
+// Número de WhatsApp del supervisor. Valor por defecto (fallback); se sobreescribe
+// desde Firestore /config/general campo whatsappSupervisor al iniciar la app.
+let waSupervisor = '526221096821';
+
+async function loadConfig() {
+  try {
+    const snap = await getDoc(doc(db, 'config', 'general'));
+    if (snap.exists() && snap.data().whatsappSupervisor) {
+      waSupervisor = String(snap.data().whatsappSupervisor).replace(/\D/g, '');
+    }
+  } catch(e) { /* se mantiene el valor por defecto */ }
+}
+
 const CPS = [
   {id:'desengano', name:'El Desengaño', loc:'Tramo Los Mochis - Navojoa, Sin.', num:1},
   {id:'querobabi', name:'Querobabi', loc:'Fed. 15 Hermosillo - Sta. Ana • Km 111', num:2},
@@ -407,6 +420,7 @@ window.videoLists = videoLists; // expose to camera script
 // Keep window.videoLists in sync
 let cpDone = {desengano:false, querobabi:false, cucapa:false, centinela:false};
 let unsubViajes = null;
+let unsubViajeDoc = null; // listener en vivo del viaje abierto
 
 // Estado de sesión accesible para módulos externos (sólo lectura)
 Object.defineProperty(window, 'gspnState', {
@@ -466,6 +480,7 @@ onAuthStateChanged(auth, async (user) => {
     }
     updateDots();
     document.getElementById('hora-salida').value = new Date().toISOString().slice(0,16);
+    loadConfig();
     loadViajesActivos();
   } else {
     document.getElementById('login-screen').style.display = 'block';
@@ -491,6 +506,7 @@ window.doLogin = async function() {
 
 window.doLogout = async function() {
   if (unsubViajes) unsubViajes();
+  if (unsubViajeDoc) { unsubViajeDoc(); unsubViajeDoc = null; }
   await signOut(auth);
 };
 
@@ -869,28 +885,64 @@ function loadViajesActivos() {
   });
 }
 
-window.abrirViaje = async function(viajeId) {
+// Hidrata el estado local de un punto desde Firestore
+function hidratarCP(cps, id) {
+  if (!cps[id]) return;
+  cpDone[id]       = cps[id].completado || false;
+  semaforos[id]    = cps[id].semaforo   || null;
+  horasCp[id]      = cps[id].hora       || '';
+  obsCp[id]        = cps[id].obs         || '';
+  checkResults[id] = cps[id].checks      || {};
+  videoLists[id]   = cps[id].videos      || [];
+}
+
+window.abrirViaje = function(viajeId) {
   currentViajeId = viajeId;
-  const snap = await getDoc(doc(db, 'viajes', viajeId));
-  if (!snap.exists()) { showToast('Viaje no encontrado'); return; }
-  const v = snap.data();
-  viajeData = v;
-  // Reset local state before restoring, so stale data from previous trips doesn't bleed in
-  resetViajeState();
-  const cps = v.checkpoints || {};
-  CPS.forEach(cp => {
-    if (cps[cp.id]) {
-      cpDone[cp.id]       = cps[cp.id].completado || false;
-      semaforos[cp.id]    = cps[cp.id].semaforo   || null;
-      horasCp[cp.id]      = cps[cp.id].hora       || '';
-      obsCp[cp.id]        = cps[cp.id].obs         || '';
-      checkResults[cp.id] = cps[cp.id].checks      || {};
-      videoLists[cp.id]   = cps[cp.id].videos      || [];
+  if (unsubViajeDoc) { unsubViajeDoc(); unsubViajeDoc = null; }
+
+  let primeraCarga = true;
+  let doneSetPrev = '';
+
+  unsubViajeDoc = onSnapshot(doc(db, 'viajes', viajeId), (snap) => {
+    if (!snap.exists()) { showToast('Viaje no encontrado'); return; }
+    const v = snap.data();
+    viajeData = v;
+    const cps = v.checkpoints || {};
+
+    if (primeraCarga) {
+      primeraCarga = false;
+      // Reset y carga completa de los 4 puntos (estado inicial limpio)
+      resetViajeState();
+      CPS.forEach(cp => hidratarCP(cps, cp.id));
+      renderCPs();
+      showTab('revision');
+      showToast('Viaje ' + v.guia + ' abierto');
+      updateDots();
+      doneSetPrev = CPS.filter(c => cpDone[c.id]).map(c => c.id).join(',');
+      return;
     }
+
+    // Actualización en vivo: hidratar SOLO puntos ajenos y que no estén en edición,
+    // para no pisar lo que el custodio está escribiendo en su punto.
+    CPS.forEach(cp => {
+      if (cp.id === userPunto.id && userPunto.id !== '*') return;
+      const ta = document.getElementById('obs-ta-' + cp.id);
+      if (ta && document.activeElement === ta) return;
+      hidratarCP(cps, cp.id);
+    });
+
+    updateDots();
+    // Re-render solo si cambió el set de puntos completados y el custodio no está
+    // escribiendo (así aparece "Cerrar servicio" en vivo sin perder el foco).
+    const doneSet = CPS.filter(c => cpDone[c.id]).map(c => c.id).join(',');
+    if (doneSet !== doneSetPrev) {
+      const escribiendo = document.activeElement && document.activeElement.tagName === 'TEXTAREA';
+      if (!escribiendo) renderCPs();
+    }
+    doneSetPrev = doneSet;
+  }, (err) => {
+    showToast('Error al abrir viaje: ' + err.message);
   });
-  renderCPs();
-  showTab('revision');
-  showToast('Viaje ' + v.guia + ' abierto');
 };
 
 // RENDER CHECKPOINTS
@@ -1002,9 +1054,9 @@ window.completeCP = async function(id) {
     showToast('Error al guardar: ' + e.message);
   }
   updateDots();
-  // Mostrar botón liberar
-  const btnLib = document.getElementById('btn-liberar-' + id);
-  if (btnLib) btnLib.style.display = 'block';
+  // Re-render para que aparezca el botón "Cerrar servicio" cuando los 4 puntos
+  // estén completados (renderCPs reconstruye desde el estado local ya actualizado)
+  renderCPs();
 };
 
 // Construye reporte acumulativo de todos los CPs completados hasta el punto actual
@@ -1251,7 +1303,7 @@ window.liberarYReportar = function(cpId) {
     }
 
     // ── LÍNEA DE FIRMA ────────────────────────────────────────
-    if (y + 28 > 272) { drawFooter(pdf.internal.getNumbers || 1); pdf.addPage(); y = 14; }
+    if (y + 28 > 272) { drawFooter(pdf.internal.getNumberOfPages()); pdf.addPage(); y = 14; }
     y += 4;
     setDraw([180,180,180]); pdf.setLineWidth(0.4);
     pdf.line(M, y+14, M+70, y+14);
@@ -1263,7 +1315,7 @@ window.liberarYReportar = function(cpId) {
     pdf.text('Fecha: ________________', W-M-60, y+25);
 
     // ── FOOTER ────────────────────────────────────────────────
-    drawFooter(1);
+    drawFooter(pdf.internal.getNumberOfPages());
 
     const pdfBlob = new Blob([pdf.output('arraybuffer')], { type: 'application/pdf' });
     const pdfUrl = URL.createObjectURL(pdfBlob);
@@ -1273,13 +1325,13 @@ window.liberarYReportar = function(cpId) {
         .catch(() => { window.open(pdfUrl, '_blank'); });
     } else {
       window.open(pdfUrl, '_blank');
-      setTimeout(() => { window.open('https://wa.me/526221096821?text=' + encodeURIComponent(texto), '_blank'); }, 800);
+      setTimeout(() => { window.open('https://wa.me/' + waSupervisor + '?text=' + encodeURIComponent(texto), '_blank'); }, 800);
     }
 
     showToast('✅ PDF listo para compartir');
   } catch(e) {
     // Si falla jsPDF, solo WhatsApp con texto
-    const waNum = '526221096821';
+    const waNum = waSupervisor;
     const waMsg = encodeURIComponent(texto);
     window.open(`https://wa.me/${waNum}?text=${waMsg}`, '_blank');
     showToast('Reporte enviado por WhatsApp');
@@ -1443,10 +1495,12 @@ window.showToast = function(msg) {
   setTimeout(()=>t.classList.remove('show'),2800);
 };
 
-// PWA - desregistrar service workers viejos
+// PWA - registrar service worker (network-first, soporte offline del app shell)
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.getRegistrations().then(function(regs) {
-    regs.forEach(function(reg) { reg.unregister(); });
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('./sw.js').catch(function(err) {
+      console.warn('[GSPN] No se pudo registrar el service worker:', err);
+    });
   });
 }
 // Mostrar botón de skip después de 5 segundos
