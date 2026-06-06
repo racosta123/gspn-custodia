@@ -352,6 +352,9 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
+// Escapa texto de usuario antes de insertarlo con innerHTML (previene XSS almacenado)
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
 const PUNTO_DEFAULT = { id:'desengano', name:'El Desengaño', loc:'Tramo Los Mochis - Navojoa', num:1 };
 
 // Número de WhatsApp del supervisor. Valor por defecto (fallback); se sobreescribe
@@ -584,9 +587,9 @@ window.onGuiaInput = function() {
     `<div onclick="selectViajeDropdown('${id}')"
       style="padding:9px 12px;cursor:pointer;border-bottom:1px solid #f0f0f0;font-size:13px"
       onmouseover="this.style.background='#f5f5f5'" onmouseout="this.style.background='#fff'">
-      <span style="font-weight:700;color:#0a1628">${v.guia}</span>
-      <span style="color:#888;font-size:11px;margin-left:8px">${v.tipoServicio||''}</span>
-      <div style="font-size:11px;color:#555;margin-top:2px">${v.operador||''}</div>
+      <span style="font-weight:700;color:#0a1628">${esc(v.guia)}</span>
+      <span style="color:#888;font-size:11px;margin-left:8px">${esc(v.tipoServicio||'')}</span>
+      <div style="font-size:11px;color:#555;margin-top:2px">${esc(v.operador||'')}</div>
     </div>`
   ).join('');
   dd.style.display = 'block';
@@ -718,14 +721,14 @@ function renderViajesList() {
     const arrowColor = esExtra ? '#2e7d32' : 'var(--gold)';
     const extraTag = esExtra ? '<span style="font-size:9px;background:#2e7d32;color:#fff;padding:1px 5px;border-radius:6px;font-weight:700;margin-left:5px">EXTRA</span>' : '';
     const pendTag = esPendiente ? '<span style="font-size:9px;background:#f57c00;color:#fff;padding:1px 5px;border-radius:6px;font-weight:700;margin-left:5px">PENDIENTE</span>' : '';
-    const tipoTag = v.tipoServicio ? `<span style="font-size:9px;background:#e3f2fd;color:#1565c0;padding:1px 5px;border-radius:5px;font-weight:600;margin-right:4px">${v.tipoServicio}</span>` : '';
+    const tipoTag = v.tipoServicio ? `<span style="font-size:9px;background:#e3f2fd;color:#1565c0;padding:1px 5px;border-radius:5px;font-weight:600;margin-right:4px">${esc(v.tipoServicio)}</span>` : '';
     const infoLine = esPendiente && v.fechaEncuentro
-      ? `${tipoTag}Fecha: ${v.fechaEncuentro}${v.horaEncuentro?' '+v.horaEncuentro:''} • ${v.operador||'—'}`
-      : `${tipoTag}Operador: ${v.operador||'—'} • Placas: ${v.placasTractor||v.placas||'—'}`;
+      ? `${tipoTag}Fecha: ${esc(v.fechaEncuentro)}${v.horaEncuentro?' '+esc(v.horaEncuentro):''} • ${esc(v.operador||'—')}`
+      : `${tipoTag}Operador: ${esc(v.operador||'—')} • Placas: ${esc(v.placasTractor||v.placas||'—')}`;
     h += `<div class="card" style="cursor:pointer;${cardBg}" onclick="abrirViaje('${d.id}')">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-        <div style="font-size:14px;font-weight:600;color:var(--txt)">${v.guia||'—'}${extraTag}${pendTag}</div>
-        <div style="font-size:10px;color:var(--txt2);flex:1">${v.cliente||v.tipoServicio||''}</div>
+        <div style="font-size:14px;font-weight:600;color:var(--txt)">${esc(v.guia||'—')}${extraTag}${pendTag}</div>
+        <div style="font-size:10px;color:var(--txt2);flex:1">${esc(v.cliente||v.tipoServicio||'')}</div>
         <span style="font-size:10px;${badgeCss}padding:2px 8px;border-radius:10px;font-weight:600">${done}/4</span>
       </div>
       <div style="font-size:11px;color:var(--txt2)">${infoLine}</div>
@@ -847,13 +850,13 @@ window.cargarTodosViajes = async function() {
         let rows_html = window._importPreviewData.map((r, i) =>
           `<tr style="font-size:11px;border-bottom:1px solid #f0f0f0;${i%2?'background:#fafafa':''}">
             <td style="padding:5px 6px;color:#888">${i+1}</td>
-            <td style="padding:5px 6px;font-weight:600">${r.tipoServicio}</td>
-            <td style="padding:5px 6px">${r.operador}</td>
-            <td style="padding:5px 6px">${r.ruta}</td>
-            <td style="padding:5px 6px">${r.destino}</td>
-            <td style="padding:5px 6px">${r.fechaEncuentro}</td>
-            <td style="padding:5px 6px">${r.horaEncuentro}</td>
-            <td style="padding:5px 6px;font-weight:600;color:#0a1628">${r.guia}</td>
+            <td style="padding:5px 6px;font-weight:600">${esc(r.tipoServicio)}</td>
+            <td style="padding:5px 6px">${esc(r.operador)}</td>
+            <td style="padding:5px 6px">${esc(r.ruta)}</td>
+            <td style="padding:5px 6px">${esc(r.destino)}</td>
+            <td style="padding:5px 6px">${esc(r.fechaEncuentro)}</td>
+            <td style="padding:5px 6px">${esc(r.horaEncuentro)}</td>
+            <td style="padding:5px 6px;font-weight:600;color:#0a1628">${esc(r.guia)}</td>
           </tr>`
         ).join('');
         document.getElementById('import-preview-body').innerHTML = rows_html;
@@ -985,13 +988,13 @@ function renderCPs() {
           <p>Grabe todo el recorrido del agente del Ejército Mexicano dentro del camión. El video es evidencia oficial.</p>
         </div>
         <p style="font-size:11px;color:var(--txt2);margin-top:10px;margin-bottom:4px">Hora de llegada</p>
-        <input type="time" style="width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:#fff" value="${horasCp[cp.id]||''}" onchange="horasCp['${cp.id}']=this.value">
+        <input type="time" style="width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:#fff" value="${esc(horasCp[cp.id]||'')}" onchange="horasCp['${cp.id}']=this.value">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;margin-bottom:4px">
           <p style="font-size:11px;color:var(--txt2);font-weight:500">Observaciones</p>
           <button class="mic-btn" id="mic-${cp.id}" onclick="toggleVoice('${cp.id}')">🎤 Dictar</button>
         </div>
         <div style="position:relative">
-          <textarea id="obs-ta-${cp.id}" style="width:100%;padding:9px 44px 9px 11px;border:1px solid var(--border);border-radius:8px;font-size:13px;resize:none;background:#fff" rows="3" placeholder="Escriba o dicte las observaciones del punto..." oninput="obsCp['${cp.id}']=this.value">${obsCp[cp.id]||''}</textarea>
+          <textarea id="obs-ta-${cp.id}" style="width:100%;padding:9px 44px 9px 11px;border:1px solid var(--border);border-radius:8px;font-size:13px;resize:none;background:#fff" rows="3" placeholder="Escriba o dicte las observaciones del punto..." oninput="obsCp['${cp.id}']=this.value">${esc(obsCp[cp.id]||'')}</textarea>
           <div id="obs-loading-${cp.id}" style="display:none;position:absolute;top:10px;right:10px"><div class="mini-spinner"></div></div>
         </div>
         <button class="btn-p" style="margin-top:10px" onclick="completeCP('${cp.id}')">✔ Marcar completado y guardar</button>
@@ -1367,7 +1370,7 @@ function renderEv() {
     h += `<div class="vid-card"><div class="vid-hd"><span>📍 ${cp.name}</span><span class="vid-cnt">${cnt} video${cnt!==1?'s':''}</span></div><div class="vid-bd">
       <button class="rec-btn" onclick="openCamera('${cp.id}')">🎥 Grabar video — ${cp.name}</button>
       <div id="vl-${cp.id}">`;
-    (videoLists[cp.id]||[]).forEach(v => { h += `<div class="vid-item">📹 ${v}</div>`; });
+    (videoLists[cp.id]||[]).forEach(v => { h += `<div class="vid-item">📹 ${esc(v)}</div>`; });
     h += '</div></div></div>';
   });
   document.getElementById('ev-list').innerHTML = h;
@@ -1470,11 +1473,12 @@ async function correctWithClaude(cpId, rawText) {
   if (btn) { btn.className='mic-btn processing'; btn.textContent='✨ Corrigiendo...'; }
   if (loader) loader.style.display='block';
   try {
-    // Worker proxy para evitar CORS con la API de Anthropic
+    // Worker proxy (autenticado) para la corrección de texto
     const WORKER_URL = 'https://gspn-corrector.racosta123.workers.dev';
+    const idToken = currentUser ? await currentUser.getIdToken() : '';
     const resp = await fetch(WORKER_URL, {
       method:'POST',
-      headers:{'Content-Type':'application/json'},
+      headers:{'Content-Type':'application/json', 'Authorization':'Bearer ' + idToken},
       body: JSON.stringify({ text: rawText })
     });
     const data = await resp.json();

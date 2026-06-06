@@ -1,0 +1,74 @@
+rules_version = '2';
+
+// Reglas de seguridad — GSPN Custodia
+// Principios:
+//  - Solo usuarios autenticados pueden leer/escribir (cierra el acceso anónimo:
+//    nadie sin cuenta puede descargar placas/rutas/horarios de la carga).
+//  - El rol vive en /usuarios/{uid} y SOLO un admin puede cambiarlo
+//    (evita que alguien se ponga "admin" a sí mismo).
+//  - La configuración (/config) es de solo lectura para operadores.
+//  - Un punto de control ya marcado como completado NO puede "des-completarse"
+//    (evita borrar/alterar evidencia ya cerrada).
+//  - Borrar viajes queda reservado a admin.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userRole() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
+        ? get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.rol
+        : null;
+    }
+
+    function isAdmin() {
+      return userRole() in ['*', 'admin', 'supervisor'];
+    }
+
+    // Un punto que ya estaba completado debe seguir completado tras la edición.
+    function cpKept(cp) {
+      return !( 'checkpoints' in resource.data
+                && cp in resource.data.checkpoints
+                && resource.data.checkpoints[cp].completado == true )
+        || ( 'checkpoints' in request.resource.data
+             && cp in request.resource.data.checkpoints
+             && request.resource.data.checkpoints[cp].completado == true );
+    }
+
+    function checkpointsNoRetroceden() {
+      return cpKept('desengano')
+        && cpKept('querobabi')
+        && cpKept('cucapa')
+        && cpKept('centinela');
+    }
+
+    // ── Perfiles de usuario y roles ───────────────────────────────
+    // Cada quien puede leer su propio perfil; los admin leen todos.
+    // SOLO un admin puede crear/editar perfiles (incluido el campo "rol").
+    match /usuarios/{uid} {
+      allow read:  if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if isAdmin();
+    }
+
+    // ── Configuración general (ej. WhatsApp del supervisor) ───────
+    match /config/{docId} {
+      allow read:  if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // ── Viajes ────────────────────────────────────────────────────
+    match /viajes/{viajeId} {
+      allow read:   if signedIn();
+      allow create: if signedIn();
+      allow delete: if isAdmin();
+      // Actualizar: autenticado y sin retroceder puntos ya completados.
+      allow update: if signedIn() && checkpointsNoRetroceden();
+    }
+
+    // Todo lo no declarado: denegado por defecto.
+  }
+}

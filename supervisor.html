@@ -183,6 +183,9 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
+// Escapa texto de usuario antes de insertarlo con innerHTML (previene XSS almacenado)
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
 const CPS = [
   {id:'desengano', name:'Desengaño', num:1},
   {id:'querobabi', name:'Querobabi', num:2},
@@ -303,8 +306,8 @@ function viajeCardHTML(v) {
     <div class="viaje-hd">
       <div class="viaje-icon">${hasRojo?'⚠️':'🚚'}</div>
       <div>
-        <div class="viaje-guia">${v.guia||'—'}</div>
-        <div class="viaje-meta">${v.cliente||'—'} • ${v.placas||'—'}</div>
+        <div class="viaje-guia">${esc(v.guia||'—')}</div>
+        <div class="viaje-meta">${esc(v.cliente||'—')} • ${esc(v.placas||'—')}</div>
       </div>
       <div class="viaje-cust">
         <span class="status-badge ${v.status==='completado'?'sb-completado':'sb-activo'}">${v.status==='completado'?'Completado':'Activo'}</span><br>
@@ -325,15 +328,15 @@ window.selectViaje = function(id) {
 function renderDetail(v) {
   const cps = v.checkpoints||{};
   const done = Object.values(cps).filter(c=>c.completado).length;
-  let h = `<div class="detail-title">🚚 ${v.guia} — ${v.cliente}</div>`;
+  let h = `<div class="detail-title">🚚 ${esc(v.guia)} — ${esc(v.cliente)}</div>`;
   h += `<div class="det-card">
-    <div class="det-row"><span class="det-l">Operador</span><span class="det-v">${v.operador||'—'}</span></div>
-    <div class="det-row"><span class="det-l">Placas</span><span class="det-v">${v.placas||'—'}</span></div>
-    <div class="det-row"><span class="det-l">Unidad</span><span class="det-v">${v.unidad||'—'}</span></div>
-    <div class="det-row"><span class="det-l">Sello</span><span class="det-v">${v.sello||'—'}</span></div>
-    <div class="det-row"><span class="det-l">Candado</span><span class="det-v">${v.candado||'—'}</span></div>
-    <div class="det-row"><span class="det-l">Custodio inicial</span><span class="det-v">${v.custodioInicial||'—'}</span></div>
-    <div class="det-row"><span class="det-l">Hora salida</span><span class="det-v">${v.horaSalida||'—'}</span></div>
+    <div class="det-row"><span class="det-l">Operador</span><span class="det-v">${esc(v.operador||'—')}</span></div>
+    <div class="det-row"><span class="det-l">Placas</span><span class="det-v">${esc(v.placas||'—')}</span></div>
+    <div class="det-row"><span class="det-l">Unidad</span><span class="det-v">${esc(v.unidad||'—')}</span></div>
+    <div class="det-row"><span class="det-l">Sello</span><span class="det-v">${esc(v.sello||'—')}</span></div>
+    <div class="det-row"><span class="det-l">Candado</span><span class="det-v">${esc(v.candado||'—')}</span></div>
+    <div class="det-row"><span class="det-l">Custodio inicial</span><span class="det-v">${esc(v.custodioInicial||'—')}</span></div>
+    <div class="det-row"><span class="det-l">Hora salida</span><span class="det-v">${esc(v.horaSalida||'—')}</span></div>
     <div class="det-row"><span class="det-l">Progreso</span><span class="det-v">${done}/4 puntos</span></div>
   </div>`;
   h += `<div style="font-size:11px;font-weight:600;color:var(--txt3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Puntos de revisión</div>`;
@@ -350,10 +353,10 @@ function renderDetail(v) {
       </div>`;
     if (isDone) {
       h += `<div class="det-cp-info">`;
-      if (c.hora) h += `🕐 Llegada: ${c.hora}<br>`;
-      if (c.custodio) h += `👤 Custodio: ${c.custodio}<br>`;
-      if (c.obs) h += `📝 ${c.obs}<br>`;
-      if ((c.videos||[]).length) { h += `📹 ${c.videos.length} video(s) grabado(s)<br>`; c.videos.forEach(vv => { h += `<div class="vid-item">📹 ${vv}</div>`; }); }
+      if (c.hora) h += `🕐 Llegada: ${esc(c.hora)}<br>`;
+      if (c.custodio) h += `👤 Custodio: ${esc(c.custodio)}<br>`;
+      if (c.obs) h += `📝 ${esc(c.obs)}<br>`;
+      if ((c.videos||[]).length) { h += `📹 ${c.videos.length} video(s) grabado(s)<br>`; c.videos.forEach(vv => { h += `<div class="vid-item">📹 ${esc(vv)}</div>`; }); }
       h += '</div>';
       if (sem==='rojo') h += `<div class="rojo-badge">⚠️ Revisión exhaustiva realizada — Evidencia en video disponible</div>`;
     }
