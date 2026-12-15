@@ -14,17 +14,18 @@
 //
 // Recomendado además: activar Rate Limiting / WAF de Cloudflare en el dashboard.
 
-const ALLOWED_ORIGIN = 'https://racosta123.github.io';
+const ALLOWED_ORIGINS = ['https://racosta123.github.io', 'https://gspn-custodia.pages.dev'];
 const MAX_TEXT = 2000;
 
 // Caché en memoria (por isolate) de las llaves públicas de Google.
 let JWKS_CACHE = { keys: null, exp: 0 };
 
-function corsHeaders() {
+function corsHeaders(origin) {
   return {
-    'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
+    'Access-Control-Allow-Origin': ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Vary': 'Origin',
   };
 }
 
@@ -82,7 +83,7 @@ async function verifyIdToken(token, projectId) {
 
 export default {
   async fetch(request, env) {
-    const headers = corsHeaders();
+    const headers = corsHeaders(request.headers.get('Origin') || '');
     const json = (obj, status) => new Response(JSON.stringify(obj), {
       status: status || 200, headers: { ...headers, 'Content-Type': 'application/json' }
     });
